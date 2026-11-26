@@ -19,7 +19,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | `SurfacePro5-Services.ps1` | Отключает телеметрию, карты, Wallet/NFC, родительский контроль, Insider, отчёты об ошибках, службы Xbox. С `-IncludeOptional` ещё переводит в ручной режим SysMain и диспетчер печати и выключает геолокацию. | `-Undo` |
 | `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
 | `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. | `-Undo` |
-| `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. | `-Undo` |
+| `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
 | `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Bing Search, Tips, Feedback Hub, Clipchamp, Solitaire, Teams personal, Mail/Calendar, Maps, Family и старые приложения. С `-IncludeOptional` ещё Weather, Phone Link, new Outlook, To Do, Get Help. | Переустановка из Store |
 
 ## Подготовка
@@ -119,6 +119,14 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
    Если Turbo уже был выключен прошлым запуском, `-KeepTurbo` вернёт исходное значение из бэкапа. Чтобы снова выключить Turbo, запустите скрипт без `-KeepTurbo`. Режим питания Windows («Лучшая энергоэффективность») может перекрывать EPP: проверьте под нагрузкой в Диспетчере задач, что частота поднимается выше 2,5 ГГц, но не держится там постоянно.
 
+   Без ключей от сети ничего не меняется. Если от сети нужен максимум (игры, сборка кода):
+
+   ```
+   .\SurfacePro5-Power.ps1 -MaxPerformanceOnAC
+   ```
+
+   Он ставит от сети графику Intel на «Maximum Performance» и Turbo на «Aggressive». Значения на батарее не трогаются. Дополнительно выберите в Параметрах → Система → Питание и батарея → Режим питания для «При подключении к сети»: «Максимальная производительность». Скриптом режим надёжно не задать, а влияет он сильнее всего.
+
    Ключи можно комбинировать, повторный запуск только добавляет новые значения.
 6. ### Приложения
 
@@ -149,7 +157,7 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
 ### Питание и экран
 
-- Система → Питание и батарея → Режим питания: на батарее «Лучшая энергоэффективность».
+- Система → Питание и батарея → Режим питания: на батарее «Лучшая энергоэффективность», от сети «Сбалансированный» или «Максимальная производительность» (для игр и сборки).
 - Система → Дисплей → Яркость: «Менять яркость в зависимости от содержимого» → «Только на батарее».
 - Подсветка Type Cover: выключайте клавишами Fn+F1/F2.
 
@@ -227,6 +235,8 @@ powercfg /qh SCHEME_CURRENT SUB_PROCESSOR PERFBOOSTMODE | Select-Object -Last 3
 
 # Графика Intel на батарее: Maximum Battery Life (ожидается DC = 0x00000002)
 powercfg /qh SCHEME_CURRENT 44f3beca-a7c0-460e-9df2-bb8b99e0cba6 3619c3f2-afb2-4afc-b0e9-e7fef372de36 | Select-Object -Last 3
+
+# с -MaxPerformanceOnAC в той же команде предпоследняя строка (AC) = 0x00000000
 
 # Таймеры пробуждения на батарее выключены (ожидается DC = 0x00000000)
 powercfg /qh SCHEME_CURRENT SUB_SLEEP RTCWAKE | Select-Object -Last 3

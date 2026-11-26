@@ -132,7 +132,7 @@ if ($static.Count -and $full.Count) {
 # ---------------------------------------------------------------------------
 # Power settings
 # ---------------------------------------------------------------------------
-Write-Section 'Power: mode and on-battery settings'
+Write-Section 'Power: mode and settings (AC = plugged in, DC = battery; Tweak = DC unless marked)'
 $scheme = Get-ActiveSchemeGuid
 Write-Line "  Active scheme: $scheme"
 $overlays = @{
@@ -151,13 +151,13 @@ foreach ($side in 'Dc', 'Ac') {
 }
 
 $checks = @(
-    @{ N = 'Turbo Boost (0 = off)';            Sub = 'SUB_PROCESSOR';   Set = 'PERFBOOSTMODE';   Want = '0 (or on with -KeepTurbo)' }
-    @{ N = 'EPP (0 perf .. 100 saving)';       Sub = 'SUB_PROCESSOR';   Set = 'PERFEPP';         Want = '75 with -KeepTurbo' }
+    @{ N = 'Turbo Boost (0 = off)';            Sub = 'SUB_PROCESSOR';   Set = 'PERFBOOSTMODE';   Want = 'DC 0 (on with -KeepTurbo); AC 2 with -MaxPerformanceOnAC' }
+    @{ N = 'EPP (0 perf .. 100 saving)';       Sub = 'SUB_PROCESSOR';   Set = 'PERFEPP';         Want = 'DC 75 with -KeepTurbo' }
     @{ N = 'Energy saver threshold %';         Sub = 'SUB_ENERGYSAVER'; Set = 'ESBATTTHRESHOLD'; Want = 40 }
     @{ N = 'PCIe ASPM (2 = max savings)';      Sub = 'SUB_PCIEXPRESS';  Set = 'ASPM';            Want = 2 }
     @{ N = 'USB selective suspend (1 = on)';   Sub = '2a737441-1930-4402-8d77-b2bebba308a3'; Set = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'; Want = 1 }
     @{ N = 'Wi-Fi power saving (3 = max)';     Sub = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1'; Set = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; Want = 3 }
-    @{ N = 'Intel graphics (2 = max battery)'; Sub = '44f3beca-a7c0-460e-9df2-bb8b99e0cba6'; Set = '3619c3f2-afb2-4afc-b0e9-e7fef372de36'; Want = 2 }
+    @{ N = 'Intel graphics (2 = max battery)'; Sub = '44f3beca-a7c0-460e-9df2-bb8b99e0cba6'; Set = '3619c3f2-afb2-4afc-b0e9-e7fef372de36'; Want = 'DC 2; AC 0 with -MaxPerformanceOnAC' }
     @{ N = 'Wake timers (0 = off)';            Sub = 'SUB_SLEEP';       Set = 'RTCWAKE';         Want = 0 }
     @{ N = 'Hibernate after, s';               Sub = 'SUB_SLEEP';       Set = 'HIBERNATEIDLE';   Want = 3600 }
     @{ N = 'Sleep after, s';                   Sub = 'SUB_SLEEP';       Set = 'STANDBYIDLE';     Want = $null }
@@ -171,7 +171,7 @@ $rows = foreach ($c in $checks) {
         Setting  = $c.N
         AC       = if ($v) { $v.Ac } else { 'n/a' }
         DC       = if ($v) { $v.Dc } else { 'n/a' }
-        'Tweak DC' = if ($null -ne $c.Want) { $c.Want } else { '' }
+        Tweak    = if ($null -ne $c.Want) { $c.Want } else { '' }
     }
 }
 Write-Table $rows

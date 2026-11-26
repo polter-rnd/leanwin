@@ -1,10 +1,11 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    On-battery power settings for Surface Pro 5 (Windows 11) with backup and rollback.
+    Power settings for Surface Pro 5 (Windows 11) with backup and rollback:
+    battery savings on battery, optionally maximum performance when plugged in.
 
 .DESCRIPTION
-    Changes only the ON-BATTERY (DC) values of the active power scheme:
+    By default changes only the ON-BATTERY (DC) values of the active power scheme:
       - Processor performance boost mode = Disabled  (no Turbo Boost on battery;
         the CPU stays at or below its 2.5 GHz base clock, plugged-in behaviour is unchanged)
         or, with -KeepTurbo: Turbo stays on and the energy/performance preference (EPP)
@@ -19,6 +20,10 @@
       - with -HibernateOnLid: closing the Type Cover hibernates instead of sleeping
       - with -DisconnectedStandby: network is off during sleep (no mail/chat sync while asleep,
         but Wi-Fi stops keeping the chip out of deep sleep)
+    With -MaxPerformanceOnAC also the PLUGGED-IN (AC) values:
+      - Intel graphics power plan = Maximum performance
+      - Processor performance boost mode = Aggressive (Turbo Boost as high as cooling allows)
+      Pick "Best performance" as the plugged-in power mode in Settings as well.
     Plus one registry value that is not part of the power scheme:
       - Automatic maintenance may not wake the PC (Schedule\Maintenance\WakeUp = 0)
 
@@ -44,6 +49,10 @@
     Energy performance preference on battery with -KeepTurbo: 0 = maximum performance,
     100 = maximum savings (default 75).
 
+.PARAMETER MaxPerformanceOnAC
+    When plugged in: Intel graphics at maximum performance and aggressive Turbo Boost
+    (games, builds). Battery values are not affected.
+
 .PARAMETER HibernateOnLid
     On battery, closing the Type Cover hibernates the tablet (no drain while closed,
     resume takes about 10-15 s instead of instant).
@@ -65,6 +74,7 @@
     .\SurfacePro5-Power.ps1 -KeepTurbo
     .\SurfacePro5-Power.ps1 -KeepTurbo -Epp 85
     .\SurfacePro5-Power.ps1 -DisconnectedStandby
+    .\SurfacePro5-Power.ps1 -MaxPerformanceOnAC
     .\SurfacePro5-Power.ps1 -Undo
 #>
 [CmdletBinding()]
@@ -78,6 +88,7 @@ param(
     [int]$Epp = 75,
     [switch]$HibernateOnLid,
     [switch]$DisconnectedStandby,
+    [switch]$MaxPerformanceOnAC,
     [switch]$Undo,
     [switch]$DryRun
 )
@@ -86,25 +97,34 @@ $ErrorActionPreference = 'Stop'
 $BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
 $BackupFile = Join-Path $BackupDir 'power-backup.json'
 
+# Side: DC = on battery, AC = plugged in.
+function New-PowerSetting([string]$Sub, [string]$Setting, [string]$Side, [int]$Value, [string]$Note, [switch]$NeedsHibernate) {
+    [pscustomobject]@{ Sub = $Sub; Setting = $Setting; Side = $Side; Value = $Value; Note = $Note; NeedsHibernate = [bool]$NeedsHibernate }
+}
+
 $Settings = @(
-    [pscustomobject]@{ Sub = 'SUB_PROCESSOR';   Setting = 'PERFBOOSTMODE';   Dc = 0;                   Note = 'Turbo Boost on battery: disabled' }
-    [pscustomobject]@{ Sub = 'SUB_ENERGYSAVER'; Setting = 'ESBATTTHRESHOLD'; Dc = $EnergySaverPercent; Note = "Energy saver on automatically at $EnergySaverPercent %" }
-    [pscustomobject]@{ Sub = 'SUB_PCIEXPRESS';  Setting = 'ASPM';            Dc = 2;                   Note = 'PCIe link power management: maximum savings' }
-    [pscustomobject]@{ Sub = '2a737441-1930-4402-8d77-b2bebba308a3'; Setting = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'; Dc = 1; Note = 'USB selective suspend: enabled' }
-    [pscustomobject]@{ Sub = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1'; Setting = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; Dc = 3; Note = 'Wireless adapter: maximum power saving' }
-    [pscustomobject]@{ Sub = '44f3beca-a7c0-460e-9df2-bb8b99e0cba6'; Setting = '3619c3f2-afb2-4afc-b0e9-e7fef372de36'; Dc = 2; Note = 'Intel graphics: maximum battery life' }
-    [pscustomobject]@{ Sub = 'SUB_SLEEP';       Setting = 'RTCWAKE';         Dc = 0;                   Note = 'Wake timers: disabled' }
-    [pscustomobject]@{ Sub = 'SUB_SLEEP';       Setting = 'HIBERNATEIDLE';   Dc = $HibernateMinutes * 60; Note = "Hibernate after $HibernateMinutes min of sleep"; NeedsHibernate = $true }
+    New-PowerSetting 'SUB_PROCESSOR'   'PERFBOOSTMODE'   DC 0 'Turbo Boost on battery: disabled'
+    New-PowerSetting 'SUB_ENERGYSAVER' 'ESBATTTHRESHOLD' DC $EnergySaverPercent "Energy saver on automatically at $EnergySaverPercent %"
+    New-PowerSetting 'SUB_PCIEXPRESS'  'ASPM'            DC 2 'PCIe link power management: maximum savings'
+    New-PowerSetting '2a737441-1930-4402-8d77-b2bebba308a3' '48e6b7a6-50f5-4782-a5d4-53bb8f07e226' DC 1 'USB selective suspend: enabled'
+    New-PowerSetting '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1' '12bbebe6-58d6-4636-95bb-3217ef867c1a' DC 3 'Wireless adapter: maximum power saving'
+    New-PowerSetting '44f3beca-a7c0-460e-9df2-bb8b99e0cba6' '3619c3f2-afb2-4afc-b0e9-e7fef372de36' DC 2 'Intel graphics on battery: maximum battery life'
+    New-PowerSetting 'SUB_SLEEP'       'RTCWAKE'         DC 0 'Wake timers on battery: disabled'
+    New-PowerSetting 'SUB_SLEEP'       'HIBERNATEIDLE'   DC ($HibernateMinutes * 60) "Hibernate after $HibernateMinutes min of sleep" -NeedsHibernate
 )
 if ($KeepTurbo) {
-    $Settings = @($Settings | Where-Object { $_.Setting -ne 'PERFBOOSTMODE' })
-    $Settings = @([pscustomobject]@{ Sub = 'SUB_PROCESSOR'; Setting = 'PERFEPP'; Dc = $Epp; Note = "Turbo kept, energy performance preference $Epp" }) + $Settings
+    $Settings = @($Settings | Where-Object { -not ($_.Setting -eq 'PERFBOOSTMODE' -and $_.Side -eq 'DC') })
+    $Settings = @(New-PowerSetting 'SUB_PROCESSOR' 'PERFEPP' DC $Epp "Turbo kept on battery, energy performance preference $Epp") + $Settings
 }
 if ($HibernateOnLid) {
-    $Settings += [pscustomobject]@{ Sub = 'SUB_BUTTONS'; Setting = 'LIDACTION'; Dc = 2; Note = 'Closing the Type Cover: hibernate'; NeedsHibernate = $true }
+    $Settings += New-PowerSetting 'SUB_BUTTONS' 'LIDACTION' DC 2 'Closing the Type Cover on battery: hibernate' -NeedsHibernate
 }
 if ($DisconnectedStandby) {
-    $Settings += [pscustomobject]@{ Sub = 'fea3413e-7e05-4911-9a71-700331f1c294'; Setting = 'f15576e8-98b7-4186-b944-eafa664402d9'; Dc = 0; Note = 'Networking in standby: off' }
+    $Settings += New-PowerSetting 'fea3413e-7e05-4911-9a71-700331f1c294' 'f15576e8-98b7-4186-b944-eafa664402d9' DC 0 'Networking in standby on battery: off'
+}
+if ($MaxPerformanceOnAC) {
+    $Settings += New-PowerSetting '44f3beca-a7c0-460e-9df2-bb8b99e0cba6' '3619c3f2-afb2-4afc-b0e9-e7fef372de36' AC 0 'Intel graphics plugged in: maximum performance'
+    $Settings += New-PowerSetting 'SUB_PROCESSOR' 'PERFBOOSTMODE' AC 2 'Turbo Boost plugged in: aggressive'
 }
 
 $RegSettings = @(
@@ -119,18 +139,32 @@ function Get-ActiveSchemeGuid {
 
 # The last two hex values printed by /qh for one setting are the current AC and DC indexes.
 # Returns $null if the setting does not exist (never throws).
-function Get-DcIndex([string]$Scheme, [string]$Sub, [string]$Setting) {
+function Get-PowerIndex([string]$Scheme, [string]$Sub, [string]$Setting, [string]$Side) {
     $ErrorActionPreference = 'Continue'
     try { $out = & powercfg /qh $Scheme $Sub $Setting 2>$null } catch { return $null }
     if ($LASTEXITCODE -ne 0) { return $null }
     $hex = @($out | Select-String '(0x[0-9a-fA-F]+)\s*$' | ForEach-Object { $_.Matches[0].Groups[1].Value })
     if ($hex.Count -lt 2) { return $null }
-    return [Convert]::ToInt32($hex[$hex.Count - 1], 16)
+    $i = if ($Side -eq 'AC') { $hex.Count - 2 } else { $hex.Count - 1 }
+    return [Convert]::ToInt32($hex[$i], 16)
 }
 
-function Set-DcIndex([string]$Scheme, [string]$Sub, [string]$Setting, [int]$Value) {
-    $out = & powercfg /setdcvalueindex $Scheme $Sub $Setting $Value 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "powercfg failed for ${Sub}/${Setting}: $out" }
+function Set-PowerIndex([string]$Scheme, [string]$Sub, [string]$Setting, [string]$Side, [int]$Value) {
+    $verb = if ($Side -eq 'AC') { '/setacvalueindex' } else { '/setdcvalueindex' }
+    $out = & powercfg $verb $Scheme $Sub $Setting $Value 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "powercfg failed for ${Sub}/${Setting} ${Side}: $out" }
+}
+
+# Backup id; DC keeps the old "Sub/Setting" form so backups from earlier versions still match.
+function Get-SettingId([string]$Sub, [string]$Setting, [string]$Side) {
+    if ($Side -eq 'AC') { "$Sub/$Setting/AC" } else { "$Sub/$Setting" }
+}
+
+# Entries from earlier versions have only OldDc and no Side.
+function ConvertFrom-BackupEntry($v) {
+    $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
+    $old  = if ($null -ne $v.Old) { $v.Old } else { $v.OldDc }
+    [pscustomobject]@{ Sub = $v.Sub; Setting = $v.Setting; Side = $side; Old = [int]$old }
 }
 
 # 'full', 'reduced' or 'off'. HiberFileType: 1 = reduced (fast startup only), 2 = full.
@@ -164,12 +198,13 @@ if ($Undo) {
         $scheme = Get-ActiveSchemeGuid
     }
     $failed = 0
-    foreach ($v in @($saved.Values)) {
-        if (-not $v) { continue }
-        if ($DryRun) { Write-Host "[DryRun] $($v.Sub)/$($v.Setting) DC -> $($v.OldDc)" -ForegroundColor Yellow; continue }
+    foreach ($raw in @($saved.Values)) {
+        if (-not $raw) { continue }
+        $v = ConvertFrom-BackupEntry $raw
+        if ($DryRun) { Write-Host "[DryRun] $($v.Sub)/$($v.Setting) $($v.Side) -> $($v.Old)" -ForegroundColor Yellow; continue }
         try {
-            Set-DcIndex $scheme $v.Sub $v.Setting ([int]$v.OldDc)
-            Write-Host "Restored $($v.Sub)/$($v.Setting) DC = $($v.OldDc)" -ForegroundColor Green
+            Set-PowerIndex $scheme $v.Sub $v.Setting $v.Side $v.Old
+            Write-Host "Restored $($v.Sub)/$($v.Setting) $($v.Side) = $($v.Old)" -ForegroundColor Green
         } catch { $failed++; Write-Warning $_ }
     }
     foreach ($r in @($saved.Registry)) {
@@ -183,6 +218,7 @@ if ($Undo) {
                 New-ItemProperty -Path $r.Path -Name $r.Name -Value ([int]$r.OldValue) -PropertyType DWord -Force | Out-Null
                 Write-Host "Restored $($r.Path)\$($r.Name) = $($r.OldValue)" -ForegroundColor Green
             } else {
+                if (-not (Get-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue)) { continue }
                 Remove-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction Stop
                 Write-Host "Removed $($r.Path)\$($r.Name)" -ForegroundColor Green
             }
@@ -222,32 +258,37 @@ if (Test-Path $BackupFile) {
         Write-Warning "Backup was made for scheme $($saved.Scheme), active is $scheme. Run -Undo first or switch back."
         return
     }
-    foreach ($v in @($saved.Values))   { if ($v) { $backup["$($v.Sub)/$($v.Setting)"] = $v } }
+    foreach ($raw in @($saved.Values)) {
+        if (-not $raw) { continue }
+        $v = ConvertFrom-BackupEntry $raw
+        $backup[(Get-SettingId $v.Sub $v.Setting $v.Side)] = $v
+    }
     foreach ($r in @($saved.Registry)) { if ($r) { $regBackup["$($r.Path)|$($r.Name)"] = $r } }
 }
 
 # -KeepTurbo after a run that disabled Turbo: put the original boost mode back.
 $turboId = 'SUB_PROCESSOR/PERFBOOSTMODE'
 if ($KeepTurbo -and $backup.Contains($turboId)) {
-    $Settings = @([pscustomobject]@{ Sub = 'SUB_PROCESSOR'; Setting = 'PERFBOOSTMODE'; Dc = [int]$backup[$turboId].OldDc; Note = 'Turbo Boost on battery: original value restored' }) + $Settings
+    $Settings = @(New-PowerSetting 'SUB_PROCESSOR' 'PERFBOOSTMODE' DC $backup[$turboId].Old 'Turbo Boost on battery: original value restored') + $Settings
 }
 
 $changed = $false
 foreach ($s in $Settings) {
-    $id = "$($s.Sub)/$($s.Setting)"
-    $current = Get-DcIndex $scheme $s.Sub $s.Setting
-    if ($null -eq $current) { Write-Warning "$id is not available on this system - skipped."; continue }
-    if ($current -eq $s.Dc) { Write-Host "$id DC already $($s.Dc)  ($($s.Note))"; continue }
-    if ($DryRun) { Write-Host "[DryRun] $id DC: $current -> $($s.Dc)  ($($s.Note))" -ForegroundColor Yellow; continue }
+    $id = Get-SettingId $s.Sub $s.Setting $s.Side
+    $label = "$($s.Sub)/$($s.Setting) $($s.Side)"
+    $current = Get-PowerIndex $scheme $s.Sub $s.Setting $s.Side
+    if ($null -eq $current) { Write-Warning "$label is not available on this system - skipped."; continue }
+    if ($current -eq $s.Value) { Write-Host "$label already $($s.Value)  ($($s.Note))"; continue }
+    if ($DryRun) { Write-Host "[DryRun] ${label}: $current -> $($s.Value)  ($($s.Note))" -ForegroundColor Yellow; continue }
 
     if (-not $backup.Contains($id)) {
-        $backup[$id] = [pscustomobject]@{ Sub = $s.Sub; Setting = $s.Setting; OldDc = $current }
+        $backup[$id] = [pscustomobject]@{ Sub = $s.Sub; Setting = $s.Setting; Side = $s.Side; Old = $current }
         Save-Backup $scheme $backup.Values $regBackup.Values
     }
     try {
-        Set-DcIndex $scheme $s.Sub $s.Setting $s.Dc
+        Set-PowerIndex $scheme $s.Sub $s.Setting $s.Side $s.Value
         $changed = $true
-        Write-Host "$id DC: $current -> $($s.Dc)  ($($s.Note))" -ForegroundColor Green
+        Write-Host "${label}: $current -> $($s.Value)  ($($s.Note))" -ForegroundColor Green
     } catch { Write-Warning $_ }
 }
 
