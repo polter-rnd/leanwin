@@ -25,6 +25,11 @@
 .PARAMETER OptionalItem
     Apply only the named optional items, e.g. -OptionalItem LetAppsRunInBackground.
 
+.PARAMETER AllowBackgroundApps
+    Package family names of Store apps that may still run in the background when
+    LetAppsRunInBackground is applied (written to LetAppsRunInBackground_ForceAllowTheseApps).
+    Find a name with: Get-AppxPackage *WhatsApp* | ForEach-Object PackageFamilyName
+
 .PARAMETER Undo
     Restore the values saved in the backup file and remove keys this script created.
 
@@ -33,6 +38,7 @@
     .\SurfacePro5-Policies.ps1
     .\SurfacePro5-Policies.ps1 -IncludeOptional
     .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground
+    .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground -AllowBackgroundApps 5319275A.WhatsAppDesktop_cv1g1gvanyjgm
     .\SurfacePro5-Policies.ps1 -Undo
 #>
 [CmdletBinding()]
@@ -41,6 +47,7 @@ param(
     [switch]$IncludeOptional,
     [ValidateSet('LetAppsRunInBackground')]
     [string[]]$OptionalItem,
+    [string[]]$AllowBackgroundApps,
     [switch]$DryRun
 )
 
@@ -48,8 +55,8 @@ $ErrorActionPreference = 'Stop'
 $BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
 $BackupFile = Join-Path $BackupDir 'policies-backup.json'
 
-function New-Policy([string]$Path, [string]$Name, [int]$Value, [string]$Note) {
-    [pscustomobject]@{ Path = $Path; Name = $Name; Value = $Value; Note = $Note }
+function New-Policy([string]$Path, [string]$Name, $Value, [string]$Note, [string]$Type = 'DWord') {
+    [pscustomobject]@{ Path = $Path; Name = $Name; Value = $Value; Note = $Note; Type = $Type }
 }
 
 # ---------------------------------------------------------------------------
@@ -204,9 +211,34 @@ function Get-PolicyValue([string]$Path, [string]$Name) {
     return $item.$Name
 }
 
-function Set-PolicyValue([string]$Path, [string]$Name, [int]$Value) {
+# Registry value type name (DWord, String, MultiString, QWord, ...); DWord if unknown.
+function Get-PolicyKind([string]$Path, [string]$Name) {
+    try { return (Get-Item -Path $Path -ErrorAction Stop).GetValueKind($Name).ToString() } catch { return 'DWord' }
+}
+
+function ConvertTo-RegValue($Value, [string]$Type) {
+    switch ($Type) {
+        'DWord'       { return [int]$Value }
+        'QWord'       { return [long]$Value }
+        'MultiString' { return ,([string[]]@($Value)) }
+        'Binary'      { return ,([byte[]]@($Value)) }
+        default       { return [string]$Value }
+    }
+}
+
+function Set-PolicyValue([string]$Path, [string]$Name, $Value, [string]$Type = 'DWord') {
     if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
-    New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType DWord -Force | Out-Null
+    New-ItemProperty -Path $Path -Name $Name -Value (ConvertTo-RegValue $Value $Type) -PropertyType $Type -Force | Out-Null
+}
+
+function Format-Value($Value) { if ($null -eq $Value) { '(not set)' } else { @($Value) -join ';' } }
+
+function Save-Backup($Backup) {
+    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
+    [pscustomobject]@{
+        Entries     = @($Backup.Entries.Values)
+        CreatedKeys = @($Backup.CreatedKeys)
+    } | ConvertTo-Json -Depth 4 | Set-Content -Path $BackupFile -Encoding UTF8
 }
 
 function Read-Backup {
@@ -231,18 +263,24 @@ if ($Undo) {
         return
     }
     $backup = Read-Backup
+    $failed = 0
 
     foreach ($v in @($backup.Entries.Values)) {
         if ($v.Existed) {
-            if ($DryRun) { Write-Host "[DryRun] $($v.Path)\$($v.Name) -> $($v.OldValue)" -ForegroundColor Yellow; continue }
+            $kind = if ($v.Kind) { [string]$v.Kind } else { 'DWord' }   # backups from older versions have no Kind
+            $shown = Format-Value $v.OldValue
+            if ($DryRun) { Write-Host "[DryRun] $($v.Path)\$($v.Name) -> $shown ($kind)" -ForegroundColor Yellow; continue }
             try {
-                Set-PolicyValue $v.Path $v.Name ([int]$v.OldValue)
-                Write-Host "Restored $($v.Path)\$($v.Name) = $($v.OldValue)" -ForegroundColor Green
-            } catch { Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
+                Set-PolicyValue $v.Path $v.Name $v.OldValue $kind
+                Write-Host "Restored $($v.Path)\$($v.Name) = $shown" -ForegroundColor Green
+            } catch { $failed++; Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
         } else {
             if ($DryRun) { Write-Host "[DryRun] remove $($v.Path)\$($v.Name)" -ForegroundColor Yellow; continue }
-            Remove-ItemProperty -Path $v.Path -Name $v.Name -ErrorAction SilentlyContinue
-            Write-Host "Removed $($v.Path)\$($v.Name)" -ForegroundColor Green
+            if ($null -eq (Get-PolicyValue $v.Path $v.Name)) { continue }
+            try {
+                Remove-ItemProperty -Path $v.Path -Name $v.Name -ErrorAction Stop
+                Write-Host "Removed $($v.Path)\$($v.Name)" -ForegroundColor Green
+            } catch { $failed++; Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
         }
     }
 
@@ -258,8 +296,12 @@ if ($Undo) {
     }
 
     if (-not $DryRun) {
-        Remove-Item $BackupFile -ErrorAction SilentlyContinue
-        Write-Host "`nDone. Reboot to apply (restart Edge for Edge policies)." -ForegroundColor Cyan
+        if ($failed) {
+            Write-Warning "$failed value(s) were not restored; backup kept at $BackupFile. Fix the cause and run -Undo again."
+        } else {
+            Remove-Item $BackupFile -ErrorAction SilentlyContinue
+            Write-Host "`nDone. Reboot to apply (restart Edge for Edge policies)." -ForegroundColor Cyan
+        }
     }
     return
 }
@@ -270,6 +312,14 @@ if ($Undo) {
 $plan = @($Core)
 if ($IncludeOptional) { $plan += $OptionalList }
 elseif ($OptionalItem) { $plan += @($OptionalList | Where-Object { $OptionalItem -contains $_.Name }) }
+
+if ($AllowBackgroundApps) {
+    if ($plan | Where-Object { $_.Name -eq 'LetAppsRunInBackground' }) {
+        $plan += New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground_ForceAllowTheseApps' ([string[]]$AllowBackgroundApps) 'Store apps still allowed in the background' 'MultiString'
+    } else {
+        Write-Warning '-AllowBackgroundApps only makes sense with -OptionalItem LetAppsRunInBackground (or -IncludeOptional) - ignored.'
+    }
+}
 
 # Keep the ORIGINAL state from the first run; later runs only add new values.
 $backup = Read-Backup
@@ -287,43 +337,45 @@ foreach ($p in $plan) {
     $id = "$($p.Path)|$($p.Name)"
     $current = Get-PolicyValue $p.Path $p.Name
 
-    if ($null -ne $current -and [string]$current -eq [string]$p.Value) {
-        Write-Host "$($p.Name) already $($p.Value)  ($($p.Note))"
+    $target = Format-Value $p.Value
+    if ($null -ne $current -and (Format-Value $current) -eq $target) {
+        Write-Host "$($p.Name) already $target  ($($p.Note))"
         continue
     }
-    $shown = if ($null -eq $current) { '(not set)' } else { $current }
+    $shown = Format-Value $current
     if ($DryRun) {
-        Write-Host "[DryRun] $($p.Path)\$($p.Name): $shown -> $($p.Value)  ($($p.Note))" -ForegroundColor Yellow
+        Write-Host "[DryRun] $($p.Path)\$($p.Name): $shown -> $target  ($($p.Note))" -ForegroundColor Yellow
         continue
     }
 
+    # Save the original state BEFORE changing anything.
+    $dirty = $false
     if (-not $backup.Entries.Contains($id)) {
         $backup.Entries[$id] = [pscustomobject]@{
             Path = $p.Path; Name = $p.Name
             Existed = ($null -ne $current); OldValue = $current
+            Kind = $(if ($null -ne $current) { Get-PolicyKind $p.Path $p.Name } else { $null })
         }
+        $dirty = $true
     }
     # Record every key level this script is about to create.
     $walk = $p.Path
     while ($walk -and -not (Test-Path $walk)) {
-        if (-not $backup.CreatedKeys.Contains($walk)) { $backup.CreatedKeys.Add($walk) }
+        if (-not $backup.CreatedKeys.Contains($walk)) { $backup.CreatedKeys.Add($walk); $dirty = $true }
         $walk = Split-Path $walk -Parent
     }
+    if ($dirty) { Save-Backup $backup }
 
     try {
-        Set-PolicyValue $p.Path $p.Name $p.Value
-        Write-Host "$($p.Name): $shown -> $($p.Value)  ($($p.Note))" -ForegroundColor Green
+        Set-PolicyValue $p.Path $p.Name $p.Value $p.Type
+        Write-Host "$($p.Name): $shown -> $target  ($($p.Note))" -ForegroundColor Green
     } catch {
         Write-Warning "$($p.Path)\$($p.Name): $($_.Exception.Message)"
     }
 }
 
 if (-not $DryRun) {
-    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
-    [pscustomobject]@{
-        Entries     = @($backup.Entries.Values)
-        CreatedKeys = @($backup.CreatedKeys)
-    } | ConvertTo-Json -Depth 4 | Set-Content -Path $BackupFile -Encoding UTF8
+    Save-Backup $backup
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
     Write-Host 'Done. Reboot to apply (restart Edge for Edge policies; check edge://policy).' -ForegroundColor Cyan
     Write-Host 'Roll back with: .\SurfacePro5-Policies.ps1 -Undo' -ForegroundColor Cyan

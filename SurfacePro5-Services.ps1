@@ -8,7 +8,8 @@
     used with Type Cover, mouse and pen. Pen, touch, sensors, Bluetooth,
     Windows Hello, camera, Wi-Fi, power, Defender and Windows Update are never touched.
     The original startup types are saved to %ProgramData%\SurfaceTweaks\services-backup.json
-    on the first run and can be restored with -Undo.
+    before each change (the first value seen is kept) and can be restored with -Undo.
+    No restore point is created here: take one with SurfaceSnapshot.ps1 first.
 
 .PARAMETER DryRun
     Show what would change without changing anything.
@@ -116,6 +117,12 @@ function Set-StartMode([string]$Name, [string]$Mode) {
     if ($LASTEXITCODE -ne 0) { throw "sc.exe failed for ${Name}: $out" }
 }
 
+function Save-Backup($Backup) {
+    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
+    $list = @($Backup.Keys | ForEach-Object { [pscustomobject]@{ Name = $_; StartMode = $Backup[$_] } })
+    ConvertTo-Json -InputObject $list | Set-Content -Path $BackupFile -Encoding UTF8
+}
+
 # ---------------------------------------------------------------------------
 # Undo
 # ---------------------------------------------------------------------------
@@ -124,18 +131,27 @@ if ($Undo) {
         Write-Warning "No backup found at $BackupFile - nothing to restore."
         return
     }
-    $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json
+    $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json   # assign first: PS 5.1 emits JSON arrays as one object
+    $failed = 0
     foreach ($item in $saved) {
-        if ($item.StartMode -like 'Raw:*') { continue }
+        if (-not $item -or $item.StartMode -like 'Raw:*') { continue }
         if ($DryRun) { Write-Host "[DryRun] $($item.Name) -> $($item.StartMode)"; continue }
         try {
             Set-StartMode $item.Name $item.StartMode
             Write-Host "Restored $($item.Name) -> $($item.StartMode)" -ForegroundColor Green
         } catch {
+            $failed++
             Write-Warning $_
         }
     }
-    if (-not $DryRun) { Write-Host "`nDone. Reboot to apply." -ForegroundColor Cyan }
+    if (-not $DryRun) {
+        if ($failed) {
+            Write-Warning "$failed service(s) were not restored; backup kept at $BackupFile."
+        } else {
+            Remove-Item $BackupFile -ErrorAction SilentlyContinue
+            Write-Host "`nDone. Reboot to apply." -ForegroundColor Cyan
+        }
+    }
     return
 }
 
@@ -146,19 +162,11 @@ $plan = [ordered]@{}
 foreach ($k in $Core.Keys) { $plan[$k] = $Core[$k] }
 if ($IncludeOptional) { foreach ($k in $Optional.Keys) { $plan[$k] = $Optional[$k] } }
 
-if (-not $DryRun) {
-    try {
-        Checkpoint-Computer -Description 'Before SurfacePro5-Services' -RestorePointType MODIFY_SETTINGS
-        Write-Host 'Restore point created.' -ForegroundColor Cyan
-    } catch {
-        Write-Warning "Could not create a restore point (System Restore off or one was made in the last 24h): $($_.Exception.Message)"
-    }
-}
-
 # Keep the ORIGINAL state from the first run; later runs only add new services.
 $backup = [ordered]@{}
 if (Test-Path $BackupFile) {
-    foreach ($item in (Get-Content $BackupFile -Raw | ConvertFrom-Json)) { $backup[$item.Name] = $item.StartMode }
+    $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json
+    foreach ($item in $saved) { if ($item) { $backup[$item.Name] = $item.StartMode } }
 }
 
 foreach ($name in $plan.Keys) {
@@ -170,7 +178,7 @@ foreach ($name in $plan.Keys) {
     if ($current -eq $target) { Write-Host "$name already $target."; continue }
     if ($DryRun)              { Write-Host "[DryRun] ${name}: $current -> $target" -ForegroundColor Yellow; continue }
 
-    if (-not $backup.Contains($name)) { $backup[$name] = $current }
+    if (-not $backup.Contains($name)) { $backup[$name] = $current; Save-Backup $backup }   # save BEFORE changing
     try {
         Set-StartMode $name $target
         if ($target -eq 'Disabled') { Stop-Service -Name $name -Force -ErrorAction SilentlyContinue }
@@ -180,10 +188,7 @@ foreach ($name in $plan.Keys) {
     }
 }
 
-if (-not $DryRun) {
-    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
-    $list = @($backup.Keys | ForEach-Object { [pscustomobject]@{ Name = $_; StartMode = $backup[$_] } })
-    ConvertTo-Json -InputObject $list | Set-Content -Path $BackupFile -Encoding UTF8
+if (-not $DryRun -and $backup.Count) {
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
     Write-Host 'Done. Reboot to apply. Roll back with: .\SurfacePro5-Services.ps1 -Undo' -ForegroundColor Cyan
 }
