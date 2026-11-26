@@ -160,11 +160,13 @@ function Get-SettingId([string]$Sub, [string]$Setting, [string]$Side) {
     if ($Side -eq 'AC') { "$Sub/$Setting/AC" } else { "$Sub/$Setting" }
 }
 
-# Entries from earlier versions have only OldDc and no Side.
+# Entries from earlier versions have only OldDc and no Side/Target.
+# Target = the value this script last set (SurfaceCheck.ps1 compares against it).
 function ConvertFrom-BackupEntry($v) {
     $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
     $old  = if ($null -ne $v.Old) { $v.Old } else { $v.OldDc }
-    [pscustomobject]@{ Sub = $v.Sub; Setting = $v.Setting; Side = $side; Old = [int]$old }
+    $target = if ($null -ne $v.Target) { [int]$v.Target } else { $null }
+    [pscustomobject]@{ Sub = $v.Sub; Setting = $v.Setting; Side = $side; Old = [int]$old; Target = $target }
 }
 
 # 'full', 'reduced' or 'off'. HiberFileType: 1 = reduced (fast startup only), 2 = full.
@@ -278,13 +280,21 @@ foreach ($s in $Settings) {
     $label = "$($s.Sub)/$($s.Setting) $($s.Side)"
     $current = Get-PowerIndex $scheme $s.Sub $s.Setting $s.Side
     if ($null -eq $current) { Write-Warning "$label is not available on this system - skipped."; continue }
-    if ($current -eq $s.Value) { Write-Host "$label already $($s.Value)  ($($s.Note))"; continue }
+    if ($current -eq $s.Value) {
+        # Keep the recorded target in sync, e.g. after switching between -KeepTurbo and the default.
+        if (-not $DryRun -and $backup.Contains($id) -and $backup[$id].Target -ne $s.Value) {
+            $backup[$id].Target = $s.Value
+            Save-Backup $scheme $backup.Values $regBackup.Values
+        }
+        Write-Host "$label already $($s.Value)  ($($s.Note))"; continue
+    }
     if ($DryRun) { Write-Host "[DryRun] ${label}: $current -> $($s.Value)  ($($s.Note))" -ForegroundColor Yellow; continue }
 
     if (-not $backup.Contains($id)) {
-        $backup[$id] = [pscustomobject]@{ Sub = $s.Sub; Setting = $s.Setting; Side = $s.Side; Old = $current }
-        Save-Backup $scheme $backup.Values $regBackup.Values
+        $backup[$id] = [pscustomobject]@{ Sub = $s.Sub; Setting = $s.Setting; Side = $s.Side; Old = $current; Target = $null }
     }
+    $backup[$id].Target = $s.Value
+    Save-Backup $scheme $backup.Values $regBackup.Values
     try {
         Set-PowerIndex $scheme $s.Sub $s.Setting $s.Side $s.Value
         $changed = $true
@@ -301,7 +311,7 @@ foreach ($r in $RegSettings) {
     if ($DryRun) { Write-Host "[DryRun] $($r.Path)\$($r.Name): $shown -> $($r.Value)  ($($r.Note))" -ForegroundColor Yellow; continue }
 
     if (-not $regBackup.Contains($id)) {
-        $regBackup[$id] = [pscustomobject]@{ Path = $r.Path; Name = $r.Name; Existed = ($null -ne $current); OldValue = $current }
+        $regBackup[$id] = [pscustomobject]@{ Path = $r.Path; Name = $r.Name; Existed = ($null -ne $current); OldValue = $current; Target = $r.Value }
         Save-Backup $scheme $backup.Values $regBackup.Values
     }
     try {
