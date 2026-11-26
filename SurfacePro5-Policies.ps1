@@ -1,0 +1,330 @@
+#Requires -RunAsAdministrator
+<#
+.SYNOPSIS
+    Battery-oriented policy tweaks for Surface Pro 5 (Windows 11 Pro) with backup and rollback.
+
+.DESCRIPTION
+    Sets Group Policy registry values that cut telemetry and background activity:
+    diagnostic data, app inventory, error reporting, activity history, Widgets,
+    Edge background processes, efficiency mode, Copilot/AI, telemetry and promotions,
+    Delivery Optimization peering,
+    Start menu web suggestions, indexing on battery, Store auto-updates,
+    and the per-user tips/suggestions/promoted-app settings.
+    Pen, touch, Windows Update, Defender and Windows Hello are not touched.
+
+    The previous state of every value is saved on the first run to
+    %ProgramData%\SurfaceTweaks\policies-backup.json and restored with -Undo.
+    HKCU values are written for the user running the script (run it from your own account).
+
+.PARAMETER DryRun
+    Show what would change without changing anything.
+
+.PARAMETER IncludeOptional
+    Also apply the whole optional list (read the notes in $OptionalList first).
+
+.PARAMETER OptionalItem
+    Apply only the named optional items, e.g. -OptionalItem LetAppsRunInBackground.
+
+.PARAMETER Undo
+    Restore the values saved in the backup file and remove keys this script created.
+
+.EXAMPLE
+    .\SurfacePro5-Policies.ps1 -DryRun
+    .\SurfacePro5-Policies.ps1
+    .\SurfacePro5-Policies.ps1 -IncludeOptional
+    .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground
+    .\SurfacePro5-Policies.ps1 -Undo
+#>
+[CmdletBinding()]
+param(
+    [switch]$Undo,
+    [switch]$IncludeOptional,
+    [ValidateSet('LetAppsRunInBackground')]
+    [string[]]$OptionalItem,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+$BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
+$BackupFile = Join-Path $BackupDir 'policies-backup.json'
+
+function New-Policy([string]$Path, [string]$Name, [int]$Value, [string]$Note) {
+    [pscustomobject]@{ Path = $Path; Name = $Name; Value = $Value; Note = $Note }
+}
+
+# ---------------------------------------------------------------------------
+# Core list: safe for this device.
+# ---------------------------------------------------------------------------
+$Core = @(
+    # Telemetry
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 1 'Diagnostic data: Required only (lowest level honored on Pro)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'DoNotShowFeedbackNotifications' 1 'No feedback prompts'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat' 'AITEnable' 0 'Application telemetry off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat' 'DisableInventory' 1 'Inventory Collector off (may be ignored on newest builds)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\SQMClient\Windows' 'CEIPEnable' 0 'Customer Experience Improvement Program off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting' 'Disabled' 1 'Windows Error Reporting off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1 'Advertising ID off'
+    New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\CloudContent' 'DisableTailoredExperiencesWithDiagnosticData' 1 'No tailored experiences'
+
+    # Activity history
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableActivityFeed' 0 'Activity history off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'PublishUserActivities' 0 'Activity history: do not publish'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'UploadUserActivities' 0 'Activity history: do not upload'
+
+    # Background activity that costs battery
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0 'Widgets board off (no background feed refresh)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled' 0 'Edge: no preloaded processes at logon'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled' 0 'Edge: no processes after the window is closed'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode' 0 'Delivery Optimization: HTTP only, no peer upload/download'
+    New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1 'Start/Search: no Bing web suggestions'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Maps' 'AutoDownloadAndUpdateMapData' 0 'No automatic offline map updates'
+
+    # Edge: "Recommended" policies set the default but still let you change it in Edge settings
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\Recommended' 'EfficiencyMode' 5 'Edge efficiency mode: maximum savings on battery'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\Recommended' 'SleepingTabsEnabled' 1 'Edge sleeping tabs on'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\Recommended' 'SleepingTabsTimeout' 300 'Edge: inactive tabs sleep after 5 minutes'
+
+    # Edge: Copilot and AI
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'HubsSidebarEnabled' 0 'Edge sidebar off (includes the Copilot button)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StandaloneHubsSidebarEnabled' 0 'Standalone sidebar off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'Microsoft365CopilotChatIconEnabled' 0 'No Copilot Chat toolbar icon'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'CopilotPageContext' 0 'Copilot cannot read page/PDF content'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'CopilotCDPPageContext' 0 'Copilot cannot read page content (CDP)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeEntraCopilotPageContext' 0 'Copilot cannot read page content (work profile)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'CopilotAddressBarSuggestionsEnabled' 0 'No Copilot suggestions in the address bar'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'CopilotNewTabPageEnabled' 0 'No Copilot new tab page'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AllowBrowsingWithCopilot' 0 'No Browse with Copilot'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'M365LinksAutoOpenCopilotEnabled' 0 'Copilot does not auto-open for Microsoft 365 links'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ComposeInlineEnabled' 0 'No Copilot compose/rewrite in text fields'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeDiscoverEnabled' 0 'Discover pane off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DiscoverPageContextEnabled' 0 'Discover cannot read page content (legacy)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NewTabPageBingChatEnabled' 0 'No Bing chat on the new tab page (legacy)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AIGenThemesEnabled' 0 'No AI-generated themes'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeHistoryAISearchEnabled' 0 'No AI search over history'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'GenAILocalFoundationalModelSettings' 1 'Do not download the local AI model (deletes it if present)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BuiltInAIAPIsEnabled' 0 'Websites cannot use the built-in AI APIs'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeAutofillMlEnabled' 0 'No machine-learning autofill'
+    # Edge: telemetry and cloud services
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DiagnosticData' 0 'Edge diagnostic data off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'PersonalizationReportingEnabled' 0 'No browsing data for personalization/ads'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'UserFeedbackAllowed' 0 'No feedback prompts'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SpotlightExperiencesAndRecommendationsEnabled' 0 'No Spotlight recommendations'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ShowRecommendationsEnabled' 0 'No feature recommendations/notifications'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ExperimentationAndConfigurationServiceControl' 1 'Configurations only, no experiments'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ConfigureDoNotTrack' 1 'Send Do Not Track'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AlternateErrorPagesEnabled' 0 'No web service for error pages'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ResolveNavigationErrorsUseWebService' 0 'No web service to resolve navigation errors'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AddressBarTrendingSuggestEnabled' 0 'No trending suggestions in the address bar'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'LinkedAccountEnabled' 0 'No LinkedIn account linking'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MicrosoftEditorProofingEnabled' 0 'Cloud spell check off (basic spell check stays)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MicrosoftEditorSynonymsEnabled' 0 'Cloud synonyms off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'TextPredictionEnabled' 0 'No text prediction'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeEnhanceImagesEnabled' 0 'Images are not sent to the cloud for enhancement'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'VisualSearchEnabled' 0 'No visual search'
+    # Edge: promotions and extras
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeShoppingAssistantEnabled' 0 'No shopping assistant/coupons'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeFollowEnabled' 0 'No creator follow feature'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ShowMicrosoftRewards' 0 'No Microsoft Rewards'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MicrosoftEdgeInsiderPromotionEnabled' 0 'No Edge Insider promotion'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'PromotionalTabsEnabled' 0 'No promotional tabs'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'HideFirstRunExperience' 1 'No first-run wizard'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeWalletCheckoutEnabled' 0 'No Wallet checkout'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'WalletDonationEnabled' 0 'No Wallet donations'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'CryptoWalletEnabled' 0 'No crypto wallet'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeEDropEnabled' 0 'Drop (file sharing between devices) off'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'WebWidgetAllowed' 0 'No Edge bar widget'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ShowAcrobatSubscriptionButton' 0 'No Acrobat subscription button'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AllowGamesMenu' 0 'No games menu'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AllowSurfGame' 0 'No surf game'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'OutlookHubMenuEnabled' 0 'No Outlook menu'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MicrosoftOfficeMenuEnabled' 0 'No Office menu'
+    # Edge: new tab page and preloading (background network/CPU)
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NewTabPageContentEnabled' 0 'No MSN feed on the new tab page'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NewTabPagePrerenderEnabled' 0 'New tab page is not prerendered in the background'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NewTabPageAllowedBackgroundTypes' 1 'No Bing image of the day'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NewTabPageHideDefaultTopSites' 1 'No sponsored top sites'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NetworkPredictionOptions' 2 'No link/page preloading (pages may open a bit slower)'
+
+    # Windows: Copilot, Recall, search cloud content
+    New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 'Windows Copilot off (legacy policy; remove the Copilot app with SurfacePro5-Apps.ps1)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 'Recall snapshots off (not supported on this hardware anyway)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'AllowRecallEnablement' 0 'Recall cannot be enabled'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCloudSearch' 0 'Search does not query OneDrive/Outlook cloud content'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowSearchToUseLocation' 0 'Search does not use location'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'EnableDynamicContentInWSB' 0 'No search highlights (downloaded doodles/trending content)'
+
+    # Pen and keyboard: stop sending inking/typing data (handwriting recognition keeps working)
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\TabletPC' 'PreventHandwritingDataSharing' 1 'Handwriting data is not shared with Microsoft'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\HandwritingErrorReports' 'PreventHandwritingErrorReports' 1 'No handwriting error reports'
+    New-Policy 'HKCU:\Software\Microsoft\Input\TIPC' 'Enabled' 0 '"Improve inking and typing" off'
+
+    # Gaming: Game Bar capture and background recording
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR' 0 'Game DVR off'
+    New-Policy 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 0 'Game capture off'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0 'App capture off'
+    New-Policy 'HKCU:\Software\Microsoft\GameBar' 'UseNexusForGameBarEnabled' 0 'Controller Xbox button does not open Game Bar'
+
+    # Search indexer
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'PreventIndexOnBattery' 1 'Indexer pauses on battery (search still works with the existing index)'
+
+    # Microsoft Store: no automatic app downloads (update apps manually: Store > Library > Get updates)
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' 'AutoDownload' 2 'Store: automatic app updates off'
+
+    # Tips, suggestions and promoted apps (per-user settings, not policies)
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SilentInstalledAppsEnabled' 0 'No silent install of promoted apps'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'PreInstalledAppsEnabled' 0 'No reinstall of promoted apps'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'OemPreInstalledAppsEnabled' 0 'No OEM promoted apps'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SystemPaneSuggestionsEnabled' 0 'No suggestions in Start'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SoftLandingEnabled' 0 'No tips about Windows'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-338388Enabled' 0 'No app suggestions in Start'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-338389Enabled' 0 'No "tips and suggestions" notifications'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-310093Enabled' 0 'No welcome experience after updates'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-338393Enabled' 0 'No suggested content in Settings'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-353694Enabled' 0 'No suggested content in Settings'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-353696Enabled' 0 'No suggested content in Settings'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-338387Enabled' 0 'No fun facts/tips on the lock screen'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'RotatingLockScreenOverlayEnabled' 0 'No tips overlay on the lock screen'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_IrisRecommendations' 0 'No tips/new-app recommendations in Start'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled' 0 'No "finish setting up your device" prompts'
+)
+
+# ---------------------------------------------------------------------------
+# Optional list (-IncludeOptional or -OptionalItem): each item has a trade-off.
+# ---------------------------------------------------------------------------
+$OptionalList = @(
+    # Store apps cannot run in the background: Phone Link, WhatsApp, Mail/Calendar, new Teams,
+    # Spotify (Store) etc. will NOT show notifications or sync until opened. Desktop apps are unaffected.
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground' 2 'Store apps: background execution denied'
+)
+
+# ---------------------------------------------------------------------------
+function Get-PolicyValue([string]$Path, [string]$Name) {
+    $item = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return $null }
+    return $item.$Name
+}
+
+function Set-PolicyValue([string]$Path, [string]$Name, [int]$Value) {
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType DWord -Force | Out-Null
+}
+
+function Read-Backup {
+    $b = [pscustomobject]@{
+        Entries     = [ordered]@{}
+        CreatedKeys = New-Object System.Collections.Generic.List[string]
+    }
+    if (Test-Path $BackupFile) {
+        $json = Get-Content $BackupFile -Raw | ConvertFrom-Json
+        foreach ($v in @($json.Entries)) { if ($v) { $b.Entries["$($v.Path)|$($v.Name)"] = $v } }
+        foreach ($k in @($json.CreatedKeys)) { if ($k) { $b.CreatedKeys.Add([string]$k) } }
+    }
+    return $b
+}
+
+# ---------------------------------------------------------------------------
+# Undo
+# ---------------------------------------------------------------------------
+if ($Undo) {
+    if (-not (Test-Path $BackupFile)) {
+        Write-Warning "No backup found at $BackupFile - nothing to restore."
+        return
+    }
+    $backup = Read-Backup
+
+    foreach ($v in @($backup.Entries.Values)) {
+        if ($v.Existed) {
+            if ($DryRun) { Write-Host "[DryRun] $($v.Path)\$($v.Name) -> $($v.OldValue)" -ForegroundColor Yellow; continue }
+            try {
+                Set-PolicyValue $v.Path $v.Name ([int]$v.OldValue)
+                Write-Host "Restored $($v.Path)\$($v.Name) = $($v.OldValue)" -ForegroundColor Green
+            } catch { Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
+        } else {
+            if ($DryRun) { Write-Host "[DryRun] remove $($v.Path)\$($v.Name)" -ForegroundColor Yellow; continue }
+            Remove-ItemProperty -Path $v.Path -Name $v.Name -ErrorAction SilentlyContinue
+            Write-Host "Removed $($v.Path)\$($v.Name)" -ForegroundColor Green
+        }
+    }
+
+    # Delete keys this script created, deepest first, only if they are empty now.
+    foreach ($k in ($backup.CreatedKeys | Sort-Object Length -Descending)) {
+        if (-not (Test-Path $k)) { continue }
+        $key = Get-Item $k
+        if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+            if ($DryRun) { Write-Host "[DryRun] remove empty key $k" -ForegroundColor Yellow; continue }
+            Remove-Item $k -ErrorAction SilentlyContinue
+            Write-Host "Removed empty key $k" -ForegroundColor DarkGray
+        }
+    }
+
+    if (-not $DryRun) {
+        Remove-Item $BackupFile -ErrorAction SilentlyContinue
+        Write-Host "`nDone. Reboot to apply (restart Edge for Edge policies)." -ForegroundColor Cyan
+    }
+    return
+}
+
+# ---------------------------------------------------------------------------
+# Apply
+# ---------------------------------------------------------------------------
+$plan = @($Core)
+if ($IncludeOptional) { $plan += $OptionalList }
+elseif ($OptionalItem) { $plan += @($OptionalList | Where-Object { $OptionalItem -contains $_.Name }) }
+
+# Keep the ORIGINAL state from the first run; later runs only add new values.
+$backup = Read-Backup
+
+# Windows Insider builds require Optional diagnostic data; Required-only stops new flights.
+$insider = $false
+$selfHost = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\WindowsSelfHost\Applicability' -ErrorAction SilentlyContinue
+if ($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds)) { $insider = $true }
+if ($insider) {
+    Write-Warning "Windows Insider detected (channel: $($selfHost.BranchName)). AllowTelemetry is skipped, otherwise Insider builds stop arriving."
+    $plan = @($plan | Where-Object { $_.Name -ne 'AllowTelemetry' })
+}
+
+foreach ($p in $plan) {
+    $id = "$($p.Path)|$($p.Name)"
+    $current = Get-PolicyValue $p.Path $p.Name
+
+    if ($null -ne $current -and [string]$current -eq [string]$p.Value) {
+        Write-Host "$($p.Name) already $($p.Value)  ($($p.Note))"
+        continue
+    }
+    $shown = if ($null -eq $current) { '(not set)' } else { $current }
+    if ($DryRun) {
+        Write-Host "[DryRun] $($p.Path)\$($p.Name): $shown -> $($p.Value)  ($($p.Note))" -ForegroundColor Yellow
+        continue
+    }
+
+    if (-not $backup.Entries.Contains($id)) {
+        $backup.Entries[$id] = [pscustomobject]@{
+            Path = $p.Path; Name = $p.Name
+            Existed = ($null -ne $current); OldValue = $current
+        }
+    }
+    # Record every key level this script is about to create.
+    $walk = $p.Path
+    while ($walk -and -not (Test-Path $walk)) {
+        if (-not $backup.CreatedKeys.Contains($walk)) { $backup.CreatedKeys.Add($walk) }
+        $walk = Split-Path $walk -Parent
+    }
+
+    try {
+        Set-PolicyValue $p.Path $p.Name $p.Value
+        Write-Host "$($p.Name): $shown -> $($p.Value)  ($($p.Note))" -ForegroundColor Green
+    } catch {
+        Write-Warning "$($p.Path)\$($p.Name): $($_.Exception.Message)"
+    }
+}
+
+if (-not $DryRun) {
+    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
+    [pscustomobject]@{
+        Entries     = @($backup.Entries.Values)
+        CreatedKeys = @($backup.CreatedKeys)
+    } | ConvertTo-Json -Depth 4 | Set-Content -Path $BackupFile -Encoding UTF8
+    Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
+    Write-Host 'Done. Reboot to apply (restart Edge for Edge policies; check edge://policy).' -ForegroundColor Cyan
+    Write-Host 'Roll back with: .\SurfacePro5-Policies.ps1 -Undo' -ForegroundColor Cyan
+}
