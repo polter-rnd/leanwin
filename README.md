@@ -37,7 +37,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
 | `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. | `-Undo` |
 | `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
-| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Bing Search, Tips, Feedback Hub, Teams personal, Mail/Calendar, Maps, Family и старые приложения. С `-IncludeOptional` ещё Weather, Phone Link, new Outlook, To Do, Get Help, Clipchamp, Solitaire. | Переустановка из Store |
+| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Weather, Bing Search, Tips, Feedback Hub, To Do, Teams personal, Mail/Calendar, Maps, Family, Clipchamp, Solitaire, LinkedIn и старые приложения (OneNote for Windows 10, Wallet, Paint 3D и т.п.). С `-IncludeOptional` ещё Phone Link, new Outlook, Get Help, Quick Assist и Widgets. Любое другое установленное приложение удаляется по имени через `-Name`. Защищённые (Store, App Installer, Windows Security, кодеки, языковые пакеты, приложение Surface, фреймворки и компоненты Windows) не удаляются никогда. | Переустановка из Store |
 
 ## GUI
 
@@ -66,6 +66,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | Вкладка | Что там |
 | --- | --- |
 | Службы, Задачи, Политики, Приложения | Каждый пункт из списков скриптов: описание, «сейчас», «нужно», статус. Опциональные помечены «опц.» и по умолчанию сняты. |
+| Приложения | «Показать все установленные» добавляет остальные приложения: они помечены «доп.», всегда начинают без галочки и удаляются отдельным шагом через `-Name`. Серые строки защищены, их отметить нельзя. |
 | Политики | Внизу список Store-приложений, которым разрешён фон при запрете `LetAppsRunInBackground`. По умолчанию пуст. |
 | Питание | Все ключи Power.ps1: значения Energy Saver, гибернации и EPP, выбор Turbo, опции (Type Cover → гибернация, сеть во сне, максимум от сети) и таблица текущих значений. |
 | Снимки | Сделать, сравнить (два снимка или снимок с текущим состоянием), восстановить (по умолчанию только DryRun), удалить. |
@@ -192,7 +193,17 @@ Get-ChildItem *.ps1 | ForEach-Object {
    .\SurfacePro5-Apps.ps1
    ```
 
-   Внимательно прочитайте список из `-DryRun`. Что нужно оставить, исключите, например `-Exclude Microsoft.BingWeather, MSTeams`. Опциональный список (Weather, Phone Link, Outlook, To Do, Get Help) удаляется только с `-IncludeOptional`.
+   Внимательно прочитайте список из `-DryRun`. Что нужно оставить, исключите, например `-Exclude Microsoft.BingWeather, MSTeams`. Опциональный список (Phone Link, Outlook, Get Help, Quick Assist, Widgets) удаляется только с `-IncludeOptional`.
+
+   Другие приложения (Калькулятор, Блокнот, Terminal, Snipping Tool и т.д.) скрипт сам не трогает. Удалить их можно по имени пакета, вместо списков:
+
+   ```
+   .\SurfacePro5-Apps.ps1 -Name Microsoft.WindowsCalculator, Microsoft.ZuneMusic -DryRun
+   ```
+
+   Защищённые пакеты (`$Protected` в скрипте, фреймворки, системные компоненты) `-Name` отказывается удалять.
+
+   Widgets (`MicrosoftWindows.Client.WebExperience`, опционально) — альтернатива политике Widgets там, где её не задать: UCPD мешает записи из PowerShell, а на Windows Home нет gpedit. Вместе с виджетами пропадает погода на панели задач и на экране блокировки.
 7. ### Перезагрузка и сравнение
 
    ```

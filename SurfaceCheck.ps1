@@ -444,7 +444,8 @@ function New-TweakRow([string]$Script, [string]$Key, [string]$Item, [string]$Not
 }
 
 # Status: OK (on target), DIFFERENT (off target), absent (not on this system), present (app still
-# installed, never removed by the script), skipped (not applicable), notarget (old backup, no target).
+# installed, never removed by the script), skipped (not applicable), notarget (old backup, no target),
+# protected (app the Apps script never removes).
 # Applied = the item is in that script's backup (or removal log), i.e. the script changed it.
 function Get-TweakState {
     $rows = New-Object System.Collections.Generic.List[object]
@@ -543,23 +544,48 @@ function Get-TweakState {
     if ($app) {
         # Installed = installed for at least one user. A package left "Staged" after removal (installed for
         # nobody, cleaned up by Windows later) does not count.
-        $installed = @{}
+        $installed = @{}; $pkgByName = @{}
         foreach ($p in @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)) {
             $users = @($p.PackageUserInformation)
-            if (-not $users.Count -or @($users | Where-Object { "$($_.InstallState)" -eq 'Installed' }).Count) { $installed[$p.Name] = $p.PackageFamilyName }
+            if (-not $users.Count -or @($users | Where-Object { "$($_.InstallState)" -eq 'Installed' }).Count) {
+                $installed[$p.Name] = $p.PackageFamilyName
+                if (-not $pkgByName.ContainsKey($p.Name)) { $pkgByName[$p.Name] = $p }
+            }
         }
         $provNames = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object DisplayName)
-        foreach ($set in @(@{ Var = 'Core'; Opt = $false }, @{ Var = 'Optional'; Opt = $true })) {
-            foreach ($e in (Get-ScriptHashtable $app $set.Var)) {
-                $inst = $installed.ContainsKey($e.Key); $prov = $provNames -contains $e.Key
-                $now = if ($inst -and $prov) { 'installed + provisioned' } elseif ($inst) { 'installed' } elseif ($prov) { 'provisioned' } else { 'removed' }
-                $wasRemoved = $removed.ContainsKey($e.Key)
-                $status = if ($now -eq 'removed') { 'OK' } elseif ($wasRemoved) { 'DIFFERENT' } else { 'present' }
-                $row = New-TweakRow 'Apps' $e.Key $e.Key ([string]$e.Value) $set.Opt $wasRemoved $now 'removed' $status
-                $pfn = if ($inst) { $installed[$e.Key] } elseif ($wasRemoved) { $removed[$e.Key].PackageFamilyName } else { $null }
-                $row | Add-Member -NotePropertyName PackageFamilyName -NotePropertyValue $pfn
-                $rows.Add($row)
+        $listed = @{}
+        # Group: core / optional (the script's lists), extra (any other installed or -Name-removed app),
+        # protected (never removed, same rules as Get-ProtectedReason in the Apps script).
+        $addApp = {
+            param([string]$Name, [string]$Note, [string]$Group)
+            $inst = $installed.ContainsKey($Name); $prov = $provNames -contains $Name
+            $now = if ($inst -and $prov) { 'installed + provisioned' } elseif ($inst) { 'installed' } elseif ($prov) { 'provisioned' } else { 'removed' }
+            $wasRemoved = $removed.ContainsKey($Name)
+            $status = if ($Group -eq 'protected') { 'protected' } elseif ($now -eq 'removed') { 'OK' } elseif ($wasRemoved) { 'DIFFERENT' } else { 'present' }
+            $row = New-TweakRow 'Apps' $Name $Name $Note ($Group -ne 'core') $wasRemoved $now 'removed' $status
+            $pfn = if ($inst) { $installed[$Name] } elseif ($wasRemoved) { $removed[$Name].PackageFamilyName } else { $null }
+            $row | Add-Member -NotePropertyName PackageFamilyName -NotePropertyValue $pfn
+            $row | Add-Member -NotePropertyName Group -NotePropertyValue $Group
+            $rows.Add($row)
+            $listed[$Name] = $true
+        }
+        foreach ($set in @(@{ Var = 'Core'; Group = 'core' }, @{ Var = 'Optional'; Group = 'optional' })) {
+            foreach ($e in (Get-ScriptHashtable $app $set.Var)) { & $addApp $e.Key ([string]$e.Value) $set.Group }
+        }
+        $protect = @(Get-ScriptHashtable $app 'Protected')
+        $labels = @{}; foreach ($e in (Get-ScriptHashtable $app 'Labels')) { $labels[$e.Key] = [string]$e.Value }
+        $others = @(@($pkgByName.Keys) + @($removed.Keys) | Where-Object { -not $listed.ContainsKey($_) } | Sort-Object -Unique)
+        foreach ($n in $others) {
+            $p = $pkgByName[$n]
+            if ($p -and ($p.IsFramework -or $p.IsResourcePackage)) { continue }   # not apps: hidden
+            $why = $null
+            foreach ($e in $protect) { if ($n -like $e.Key) { $why = [string]$e.Value; break } }
+            if (-not $why -and $p) {
+                if ($p.NonRemovable) { $why = 'Windows marks it as non-removable' }
+                elseif ("$($p.SignatureKind)" -eq 'System') { $why = 'part of Windows' }
             }
+            $note = if ($why) { $why } elseif ($labels.ContainsKey($n)) { $labels[$n] } elseif ($removed.ContainsKey($n)) { [string]$removed[$n].Note } else { '' }
+            & $addApp $n $note $(if ($why) { 'protected' } else { 'extra' })
         }
     }
 

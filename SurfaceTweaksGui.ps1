@@ -212,7 +212,14 @@ function ConvertTo-RunPlan([hashtable]$Items, $Power, $Bg, [bool]$DryRun, [bool]
         }
 
         if (-not $Items.ContainsKey($name)) { continue }
-        $diff = Get-ListDiff $name $Items[$name]
+        $listItems = @($Items[$name])
+        $extraNames = @()
+        if ($name -eq 'Apps') {
+            # Apps outside the script's lists: a separate run with -Name (protected ones cannot be ticked).
+            $extraNames = @($listItems | Where-Object { $_.Group -eq 'extra' -and $_.Selected -and $_.Status -in 'DIFFERENT', 'present' } | ForEach-Object Key)
+            $listItems = @($listItems | Where-Object { $_.Group -notin 'extra', 'protected' })
+        }
+        $diff = Get-ListDiff $name $listItems
         $revert = @($diff.Revert)
         $needApply = $diff.NeedApply
         $p = [ordered]@{}
@@ -242,6 +249,9 @@ function ConvertTo-RunPlan([hashtable]$Items, $Power, $Bg, [bool]$DryRun, [bool]
             $steps.Add((New-Step "${title}: откат" $file (& $dry ([ordered]@{ Undo = $true; Only = @(ConvertTo-Pattern ($revert | Sort-Object -Unique)) }))))
         }
         if ($needApply) { $steps.Add((New-Step "${title}: применение" $file (& $dry $p))) }
+        if ($extraNames.Count) {
+            $steps.Add((New-Step "${title}: прочие установленные" $file (& $dry ([ordered]@{ Name = @(ConvertTo-Pattern $extraNames) }))))
+        }
     }
 
     if ($SnapshotBefore -and -not $DryRun -and $steps.Count) {
@@ -310,6 +320,8 @@ function ConvertTo-RunnerScript($Steps, [string]$Title, [string]$LogFile, [strin
 
 # Default tick for an item: saved choice, else applied -> ticked, optional -> unticked, core -> ticked.
 function Get-InitialSelected($Row, [hashtable]$Saved) {
+    # Apps outside the lists start unticked every time (removed by -Name earlier: ticked).
+    if ($Row.Group -in 'extra', 'protected') { return [bool]$Row.Applied }
     $id = "$($Row.Script)|$($Row.Key)"
     if ($Saved.ContainsKey($id)) { return [bool]$Saved[$id] }
     if ($Row.Applied) { return $true }
@@ -396,12 +408,20 @@ namespace SurfaceTweaks {
         public string Expected { get; set; }
         public string Status { get; set; }
         public string PackageFamilyName { get; set; }
+        public string Group { get; set; }
+        public bool CanSelect { get { return Status != "protected"; } }
         bool selected;
         public bool Selected {
             get { return selected; }
             set { if (selected != value) { selected = value; Raise("Selected"); Raise("ActionKind"); Raise("ActionText"); } }
         }
-        public string OptionalText { get { return Optional ? "опц." : ""; } }
+        public string OptionalText {
+            get {
+                if (Group == "extra") return "доп.";
+                if (Group == "protected") return "";
+                return Optional ? "опц." : "";
+            }
+        }
         public string StatusText {
             get {
                 switch (Status) {
@@ -411,6 +431,7 @@ namespace SurfaceTweaks {
                     case "present": return "установлено";
                     case "skipped": return "пропуск (Insider)";
                     case "notarget": return "нет цели";
+                    case "protected": return "защищено";
                     default: return Status;
                 }
             }
@@ -476,6 +497,23 @@ $script:Proc       = $null
 $script:ProcKind   = $null      # 'state' or 'run'
 $script:LastLog    = $null
 $script:Loading    = $false     # suppress preview updates while filling controls
+$script:AppItems   = New-Object System.Collections.Generic.List[object]   # all Apps rows; the grid shows a part
+$GroupOrder        = [System.Collections.Generic.List[string]]@('', 'core', 'optional', 'extra', 'protected')
+
+# Apps grid: the script's lists always; other installed apps only with "show all". Apps removed
+# earlier with -Name stay visible, so they can be found for reinstalling from Store.
+function Update-AppsVisibility {
+    $all = [bool]$ui.ChkAllApps.IsChecked
+    $was = $script:Loading; $script:Loading = $true
+    try {
+        $Collections.Apps.Clear()
+        foreach ($it in $script:AppItems) {
+            $other = $it.Group -in 'extra', 'protected'
+            if (-not $other -or $all -or $it.Applied) { $Collections.Apps.Add($it) }
+            elseif ($it.Selected) { $it.Selected = $false }   # hidden rows are never removed
+        }
+    } finally { $script:Loading = $was }
+}
 
 function Read-GuiSettings {
     if (-not (Test-Path $SettingsFile)) { return $null }
@@ -628,7 +666,7 @@ function Add-ItemHandler($Item) {
     $Item.add_PropertyChanged({
         param($sender, $e)
         if ($e.PropertyName -ne 'Selected') { return }
-        $script:Selection["$($sender.Script)|$($sender.Key)"] = [bool]$sender.Selected
+        if ($sender.Group -notin 'extra', 'protected') { $script:Selection["$($sender.Script)|$($sender.Key)"] = [bool]$sender.Selected }
         Update-Preview
     })
 }
@@ -643,17 +681,20 @@ function Import-State {
         foreach ($s in $ListScripts) {
             $Collections[$s].Clear()
             $rows = @(@($st.Tweaks) | Where-Object { $_ -and $_.Script -eq $s })
-            foreach ($r in ($rows | Sort-Object @{ e = { [bool]$_.Optional } }, Item)) {
+            if ($s -eq 'Apps') { $script:AppItems.Clear() }
+            foreach ($r in ($rows | Sort-Object @{ e = { [bool]$_.Optional } }, @{ e = { $GroupOrder.IndexOf([string]$_.Group) } }, Item)) {
                 $it = New-Object SurfaceTweaks.TweakItem
                 $it.Script = $s; $it.Key = $r.Key; $it.Item = $r.Item; $it.Note = $r.Note
                 $it.Optional = [bool]$r.Optional; $it.Applied = [bool]$r.Applied
                 $it.Now = [string]$r.Now; $it.Expected = [string]$r.Expected; $it.Status = [string]$r.Status
                 $it.PackageFamilyName = [string]$r.PackageFamilyName
+                $it.Group = [string]$r.Group
                 $it.Selected = Get-InitialSelected $r $script:Selection
                 Add-ItemHandler $it
-                $Collections[$s].Add($it)
+                if ($s -eq 'Apps') { $script:AppItems.Add($it) } else { $Collections[$s].Add($it) }
             }
         }
+        Update-AppsVisibility
         # Power options: saved ones win; otherwise derived from what the backup shows.
         $powerRows = @(@($st.Tweaks) | Where-Object { $_ -and $_.Script -eq 'Power' })
         if (-not $script:PowerOpt) {
@@ -791,6 +832,9 @@ $ui.BtnLoadBgApps.Add_Click({
     foreach ($pfn in $known | Where-Object { $pkgs.PackageFamilyName -notcontains $_ }) { Add-BgApp "$pfn   (не установлено)" $pfn $true }
     Set-Status "Store-приложений: $($pkgs.Count). Отметьте те, которым нужен фон."
 })
+
+$ui.ChkAllApps.Add_Checked({ Update-AppsVisibility; Update-Preview })
+$ui.ChkAllApps.Add_Unchecked({ Update-AppsVisibility; Update-Preview })
 
 $ui.BtnStoreApp.Add_Click({
     $it = $ui.GridApps.SelectedItem

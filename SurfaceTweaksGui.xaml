@@ -35,6 +35,7 @@
         <DataTrigger Binding="{Binding ActionKind}" Value="apply"><Setter Property="Background" Value="#FFF3CD"/></DataTrigger>
         <DataTrigger Binding="{Binding ActionKind}" Value="revert"><Setter Property="Background" Value="#FFDDC7"/></DataTrigger>
         <DataTrigger Binding="{Binding Status}" Value="absent"><Setter Property="Foreground" Value="#8A8A8A"/></DataTrigger>
+        <DataTrigger Binding="{Binding Status}" Value="protected"><Setter Property="Foreground" Value="#8A8A8A"/></DataTrigger>
       </Style.Triggers>
     </Style>
     <!-- Status cell colours -->
@@ -257,13 +258,14 @@
               <Button x:Name="BtnAllApps" Content="Отметить основные"/>
               <Button x:Name="BtnNoneApps" Content="Снять все" Margin="0"/>
             </StackPanel>
+            <CheckBox x:Name="ChkAllApps" DockPanel.Dock="Right" Content="Показать все установленные" Margin="0,0,16,0"/>
             <TextBlock x:Name="SumApps" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Foreground="#9A3B00" Text="Галочка = приложение будет удалено у всех пользователей и из образа. Удаление скриптом не откатывается: снятая галочка у удалённого приложения ничего не вернёт — выберите строку и нажмите «Открыть выбранное в Store»."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Foreground="#9A3B00" Text="Галочка = приложение будет удалено у всех пользователей и из образа. Удаление скриптом не откатывается: снятая галочка у удалённого приложения ничего не вернёт — выберите строку и нажмите «Открыть выбранное в Store». «Показать все установленные» добавляет остальные приложения («доп.», без галочки); серые — защищённые, их удалить нельзя."/>
           <DataGrid x:Name="GridApps">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
-                <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Пакет" Binding="{Binding Item}" Width="1.3*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
