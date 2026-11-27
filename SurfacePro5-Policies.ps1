@@ -23,7 +23,7 @@
     Also apply the whole optional list (read the notes in $OptionalList first).
 
 .PARAMETER OptionalItem
-    Apply only the named optional items, e.g. -OptionalItem LetAppsRunInBackground.
+    Apply only the named optional items: LetAppsRunInBackground, AUOptions.
 
 .PARAMETER AllowBackgroundApps
     Package family names of Store apps that may still run in the background when
@@ -55,7 +55,7 @@
 param(
     [switch]$Undo,
     [switch]$IncludeOptional,
-    [ValidateSet('LetAppsRunInBackground')]
+    [ValidateSet('LetAppsRunInBackground', 'AUOptions')]
     [string[]]$OptionalItem,
     [string[]]$AllowBackgroundApps,
     [string[]]$Exclude,
@@ -214,6 +214,9 @@ $OptionalList = @(
     # Store apps cannot run in the background: Phone Link, WhatsApp, Mail/Calendar, new Teams,
     # Spotify (Store) etc. will NOT show notifications or sync until opened. Desktop apps are unaffected.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground' 2 'Store apps: background execution denied'
+    # Windows Update finds updates but does not download them until you click "Download and install".
+    # Saves background downloads on battery; security updates then wait for you (check every 1-2 weeks).
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'AUOptions' 2 'Windows Update: notify before downloading'
 )
 
 # ---------------------------------------------------------------------------

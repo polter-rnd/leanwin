@@ -35,7 +35,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | `SurfaceSnapshot.ps1` | Снимок состояния: схема питания, службы, задачи, приложения, компоненты, автозагрузка, сеть, ключи реестра, плюс точка восстановления. Режимы Save, List, Compare, Restore, Remove. | Это и есть инструмент отката |
 | `SurfacePro5-Services.ps1` | Отключает телеметрию, карты, Wallet/NFC, родительский контроль, Insider, отчёты об ошибках, службы Xbox. С `-IncludeOptional` ещё переводит в ручной режим SysMain и диспетчер печати и выключает геолокацию. | `-Undo` |
 | `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
-| `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. | `-Undo` |
+| `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. | `-Undo` |
 | `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
 | `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Bing Search, Tips, Feedback Hub, Clipchamp, Solitaire, Teams personal, Mail/Calendar, Maps, Family и старые приложения. С `-IncludeOptional` ещё Weather, Phone Link, new Outlook, To Do, Get Help. | Переустановка из Store |
 
@@ -206,7 +206,14 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
    Compare сравнивает базовый снимок с текущим состоянием и сохраняет отчёт `compare-*.txt` в папку снимков: это полный список изменений. Укажите `-Before` явно: без него берётся самый старый снимок, а у вас уже есть снимки раньше baseline.
 
-**Windows Update** уже настроен раньше: политика «уведомлять перед скачиванием» (`AUOptions=2`) и лимитная Wi-Fi-сеть. Скрипты его больше не трогают, отдельный запуск не нужен.
+**Windows Update** «уведомлять перед скачиванием» (`AUOptions=2`) — опциональный пункт Policies.ps1: `-OptionalItem AUOptions` (можно вместе с `LetAppsRunInBackground`) или галочка `AUOptions` на вкладке «Политики» в GUI. Обновления находятся, но качаются только по кнопке «Скачать и установить», поэтому раз в 1–2 недели проверяйте их на зарядке (раздел «Обслуживание»).
+
+Если `AUOptions=2` уже был задан вручную до скриптов, GUI покажет его отмеченным и «на месте». Но скрипт его не менял, поэтому и откатить его не сможет: снятая галочка ничего не изменит. Чтобы пункт полностью управлялся скриптом, один раз удалите значение и примените заново:
+
+```
+Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name AUOptions
+.\SurfacePro5-Policies.ps1 -OptionalItem AUOptions
+```
 
 ## Руками в Параметрах
 
@@ -354,7 +361,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 | Политики и настройки | `.\SurfacePro5-Policies.ps1 -Undo` |
 | Плановые задачи | `.\SurfacePro5-Tasks.ps1 -Undo` |
 | Службы | `.\SurfacePro5-Services.ps1 -Undo` |
-| Политика Windows Update | `Remove-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Recurse` |
+| Политика Windows Update | `.\SurfacePro5-Policies.ps1 -Undo -Only '*\WindowsUpdate\AU\AUOptions'` или снять галочку в GUI. Если значение задавали вручную: `Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name AUOptions` |
 | Приложения | Microsoft Store, поиск по названию. Список удалённого лежит в `C:\ProgramData\SurfaceTweaks\apps-removed.json` |
 | Всё разом, до базового снимка | `.\SurfaceSnapshot.ps1 -Mode Restore -Snapshot <имя> -ExactRegistry -DryRun`, затем без `-DryRun` |
 | Если Windows не загружается | Среда восстановления → Восстановление системы → точка «SurfaceSnapshot …-baseline» |

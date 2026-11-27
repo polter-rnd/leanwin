@@ -203,12 +203,13 @@ function ConvertTo-RunPlan([hashtable]$Items, $Power, $Bg, [bool]$DryRun, [bool]
         $p = [ordered]@{}
 
         if ($name -eq 'Policies') {
+            $optNames = @($diff.OptionalChosen | ForEach-Object Item)   # value names = -OptionalItem names
+            if ($optNames.Count) { $p.OptionalItem = $optNames }
             $letApps = @($Items[$name] | Where-Object { $_.Key -eq $BgPolicyKey })
             $letSel = $letApps.Count -and $letApps[0].Selected
             $desired = @($Bg.Desired | Where-Object { $_ } | Sort-Object -Unique)
             $current = @($Bg.Current | Where-Object { $_ } | Sort-Object -Unique)
             if ($letSel) {
-                $p.OptionalItem = @('LetAppsRunInBackground')
                 if ($desired.Count) {
                     $p.AllowBackgroundApps = $desired
                     if (($desired -join '|') -ne ($current -join '|')) { $needApply = $true }
@@ -297,7 +298,7 @@ function Get-InitialSelected($Row, [hashtable]$Saved) {
     $id = "$($Row.Script)|$($Row.Key)"
     if ($Saved.ContainsKey($id)) { return [bool]$Saved[$id] }
     if ($Row.Applied) { return $true }
-    if ($Row.Optional) { return $false }
+    if ($Row.Optional) { return $Row.Status -eq 'OK' }   # already in place (e.g. set by hand): show it ticked
     if ($Row.Status -eq 'skipped') { return $false }
     return $true
 }
