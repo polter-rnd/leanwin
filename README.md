@@ -37,7 +37,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
 | `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. | `-Undo` |
 | `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
-| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Weather, Bing Search, Tips, Feedback Hub, To Do, Teams personal, Mail/Calendar, Maps, Family, Clipchamp, Solitaire, LinkedIn и старые приложения (OneNote for Windows 10, Wallet, Paint 3D и т.п.). С `-IncludeOptional` ещё Phone Link, new Outlook, Get Help, Quick Assist и Widgets. Любое другое установленное приложение удаляется по имени через `-Name`. Защищённые (Store, App Installer, Windows Security, кодеки, языковые пакеты, приложение Surface, фреймворки и компоненты Windows) не удаляются никогда. | Переустановка из Store |
+| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Weather, Bing Search, Tips, Feedback Hub, To Do, Teams personal, Mail/Calendar, Maps, Family, Clipchamp, Solitaire, LinkedIn и старые приложения (OneNote for Windows 10, Wallet, Paint 3D и т.п.). С `-IncludeOptional` ещё Phone Link, new Outlook, Get Help, Quick Assist, Sticky Notes, OneDrive Photos и Widgets. Любое другое установленное приложение удаляется по имени через `-Name`. Защищённые (Store, App Installer, Windows Security, кодеки, языковые пакеты, приложение Surface, фреймворки и компоненты Windows) не удаляются никогда. | Переустановка из Store |
 
 ## GUI
 
@@ -193,7 +193,7 @@ Get-ChildItem *.ps1 | ForEach-Object {
    .\SurfacePro5-Apps.ps1
    ```
 
-   Внимательно прочитайте список из `-DryRun`. Что нужно оставить, исключите, например `-Exclude Microsoft.BingWeather, MSTeams`. Опциональный список (Phone Link, Outlook, Get Help, Quick Assist, Widgets) удаляется только с `-IncludeOptional`.
+   Внимательно прочитайте список из `-DryRun`. Что нужно оставить, исключите, например `-Exclude Microsoft.BingWeather, MSTeams`. Опциональный список (Phone Link, Outlook, Get Help, Quick Assist, Sticky Notes, OneDrive Photos, Widgets) удаляется только с `-IncludeOptional`.
 
    Другие приложения (Калькулятор, Блокнот, Terminal, Snipping Tool и т.д.) скрипт сам не трогает. Удалить их можно по имени пакета, вместо списков:
 

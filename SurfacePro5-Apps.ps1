@@ -106,6 +106,8 @@ $Optional = [ordered]@{
     'Microsoft.OutlookForWindows'         = 'new Outlook (keep if you use it for mail)'
     'Microsoft.GetHelp'                   = 'Get Help (Windows troubleshooters open in this app)'
     'MicrosoftCorporationII.QuickAssist'  = 'Quick Assist (remote help over the internet; keep if someone helps you this way)'
+    'Microsoft.MicrosoftStickyNotes'      = 'Sticky Notes (syncs notes with OneNote/Outlook in the background when signed in)'
+    'Microsoft.OneDrive.Photos'           = 'OneDrive Photos / new Photos gallery (OneDrive photo sync, face grouping); the Photos viewer stays'
     'MicrosoftWindows.Client.WebExperience' = 'Widgets (Web Experience Pack): stops the widgets board where the Widgets policy cannot be set (UCPD, Windows Home); also removes taskbar and lock screen weather'
 }
 
@@ -138,7 +140,6 @@ $Labels = [ordered]@{
     'Microsoft.WindowsNotepad'            = 'Notepad'
     'Microsoft.WindowsTerminal'           = 'Terminal (Win+X falls back to the old console)'
     'Microsoft.ScreenSketch'              = 'Snipping Tool (Win+Shift+S stops working)'
-    'Microsoft.MicrosoftStickyNotes'      = 'Sticky Notes'
     'Microsoft.ZuneMusic'                 = 'Media Player'
     'Microsoft.WindowsCamera'             = 'Camera'
     'Microsoft.Windows.Photos'            = 'Photos (default image viewer)'
