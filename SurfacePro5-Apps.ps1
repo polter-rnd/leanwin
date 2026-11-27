@@ -136,7 +136,9 @@ foreach ($name in $plan.Keys) {
         }
     }
     if ($ok) { Write-Host "Removed $name  ($note)" -ForegroundColor Green }
-    $removed.Add([pscustomobject]@{ Name = $name; Note = $note; Date = (Get-Date).ToString('s'); Complete = $ok })
+    # PackageFamilyName lets the GUI open the app's Store page for reinstalling.
+    $pfn = @($pkgs | ForEach-Object PackageFamilyName | Select-Object -First 1)
+    $removed.Add([pscustomobject]@{ Name = $name; PackageFamilyName = $(if ($pfn.Count) { $pfn[0] } else { $null }); Note = $note; Date = (Get-Date).ToString('s'); Complete = $ok })
 }
 
 if (-not $DryRun -and $removed.Count) {
@@ -147,7 +149,7 @@ if (-not $DryRun -and $removed.Count) {
         foreach ($o in $old) { if ($o) { $all.Add($o) } }
     }
     foreach ($r in $removed) { $all.Add($r) }
-    ConvertTo-Json -InputObject @($all) | Set-Content -Path $LogFile -Encoding UTF8
+    ConvertTo-Json -InputObject $all.ToArray() | Set-Content -Path $LogFile -Encoding UTF8
     Write-Host "`nLog: $LogFile" -ForegroundColor Cyan
     Write-Host 'Reinstall any of them from Microsoft Store if needed. Reboot recommended.' -ForegroundColor Cyan
 }

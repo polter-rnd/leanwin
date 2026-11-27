@@ -28,29 +28,39 @@
 .PARAMETER Reports
     Also create battery, sleep study and energy (60 s) HTML reports on the Desktop.
 
+.PARAMETER StateJson
+    For the GUI: run only the quick sections (system, battery, power mode, hibernation, background apps, tweak state)
+    without console output and write them as JSON to this path.
+
 .EXAMPLE
     .\SurfaceCheck.ps1
     .\SurfaceCheck.ps1 -CpuSeconds 60
     .\SurfaceCheck.ps1 -Reports
+    .\SurfaceCheck.ps1 -StateJson C:\ProgramData\SurfaceTweaks\state.json
 #>
 [CmdletBinding()]
 param(
     [ValidateRange(0, 600)]
     [int]$CpuSeconds = 30,
-    [switch]$Reports
+    [switch]$Reports,
+    [string]$StateJson
 )
 
 $ErrorActionPreference = 'Continue'
 $OutDir = Join-Path $env:ProgramData 'SurfaceTweaks'
 $Report = New-Object System.Collections.Generic.List[string]
+$Quiet  = [bool]$StateJson
+$CheckState  = [ordered]@{}   # what -StateJson writes for the GUI
 
 # ---------------------------------------------------------------------------
 function Write-Section([string]$Title) {
+    if ($Quiet) { return }
     $Report.Add(''); $Report.Add("== $Title ==")
     Write-Host "`n== $Title ==" -ForegroundColor Cyan
 }
 
 function Write-Line([string]$Text, [string]$Color = 'Gray') {
+    if ($Quiet) { return }
     $Report.Add($Text)
     Write-Host $Text -ForegroundColor $Color
 }
@@ -92,6 +102,12 @@ function Get-HibernateState {
     return 'full'
 }
 
+function Read-JsonFile([string]$Name) {
+    $p = Join-Path $OutDir $Name
+    if (-not (Test-Path $p)) { return $null }
+    try { $j = Get-Content $p -Raw | ConvertFrom-Json; return $j } catch { return $null }
+}
+
 # ---------------------------------------------------------------------------
 # System
 # ---------------------------------------------------------------------------
@@ -105,6 +121,10 @@ if ($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds)) {
     Write-Line "  Windows Insider: YES (channel: $($selfHost.BranchName))" 'Yellow'
 } else {
     Write-Line '  Windows Insider: no'
+}
+$CheckState.System = [ordered]@{
+    Product = [string]$nt.ProductName; Version = [string]$nt.DisplayVersion; Build = "$($nt.CurrentBuild).$($nt.UBR)"
+    Model = "$($cs.Manufacturer) $($cs.Model)"; Insider = [bool]($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds))
 }
 
 # ---------------------------------------------------------------------------
@@ -121,6 +141,8 @@ if ($static.Count -and $full.Count) {
     $wear   = if ($design) { [math]::Round(100 * $fcc / $design, 1) } else { 0 }
     $color  = if ($wear -lt 70) { 'Yellow' } else { 'Gray' }
     Write-Line ("  Design {0:N1} Wh, full charge {1:N1} Wh -> {2} % of original capacity" -f ($design / 1000), ($fcc / 1000), $wear) $color
+    $CheckState.Battery = [ordered]@{ DesignWh = [math]::Round($design / 1000, 1); FullWh = [math]::Round($fcc / 1000, 1); HealthPercent = $wear }
+    if ($status.Count) { $CheckState.Battery.OnCharger = [bool]$status[0].PowerOnline; $CheckState.Battery.RemainingWh = [math]::Round($status[0].RemainingCapacity / 1000, 1) }
     if ($cycle.Count -and $cycle[0].CycleCount) { Write-Line "  Cycle count: $($cycle[0].CycleCount)" }
     if ($status.Count) {
         $s = $status[0]
@@ -151,6 +173,8 @@ foreach ($side in 'Dc', 'Ac') {
     $label = if ($side -eq 'Dc') { 'on battery' } else { 'plugged in' }
     $color = if ($side -eq 'Dc' -and $name -ne 'Best power efficiency') { 'Yellow' } else { 'Gray' }
     Write-Line "  Power mode ${label}: $name" $color
+    if (-not $CheckState.PowerMode) { $CheckState.PowerMode = [ordered]@{} }
+    $CheckState.PowerMode[$(if ($side -eq 'Dc') { 'Battery' } else { 'PluggedIn' })] = $name
 }
 
 $checks = @(
@@ -182,11 +206,15 @@ $mw = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sched
 $wake = if ($mw -and $null -ne $mw.WakeUp) { $mw.WakeUp } else { '(not set = may wake)' }
 Write-Line "  Automatic maintenance WakeUp: $wake"
 
+$hib = Get-HibernateState
+$CheckState.Hibernate = $hib
+
+# Slow sections (sleep diagnostics, hypervisor, startup, drivers) are skipped for -StateJson.
+if (-not $StateJson) {
 # ---------------------------------------------------------------------------
 # Sleep
 # ---------------------------------------------------------------------------
 Write-Section 'Sleep'
-$hib = Get-HibernateState
 Write-Line "  Hibernation: $hib" $(if ($hib -ne 'full') { 'Yellow' } else { 'Gray' })
 Write-Line '  -- powercfg /a'
 Write-Native (powercfg /a)
@@ -291,6 +319,7 @@ $drvRows = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue |
     }
 Write-Table $drvRows
 Write-Line '  Newest Surface Pro 5 firmware/drivers: Windows Update (optional updates) or the Surface Pro (5th Gen) driver pack MSI.'
+}   # end of slow sections
 
 # ---------------------------------------------------------------------------
 # SurfaceTweaks state and related policies
@@ -309,6 +338,12 @@ $au = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\
 Write-Line "  Windows Update AUOptions policy: $(if ($au -and $null -ne $au.AUOptions) { $au.AUOptions } else { '(not set)' })"
 $ap = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' -ErrorAction SilentlyContinue
 Write-Line "  LetAppsRunInBackground policy: $(if ($ap -and $null -ne $ap.LetAppsRunInBackground) { $ap.LetAppsRunInBackground } else { '(not set)' })"
+$CheckState.BackgroundApps = [ordered]@{
+    Policy = $(if ($ap) { $ap.LetAppsRunInBackground } else { $null })
+    Allowed = @(if ($ap -and $ap.LetAppsRunInBackground_ForceAllowTheseApps) { $ap.LetAppsRunInBackground_ForceAllowTheseApps })
+    # Was the exception list written by SurfacePro5-Policies.ps1 (so it can be undone)?
+    InBackup = [bool](@((Read-JsonFile 'policies-backup.json').Entries) | Where-Object { $_ -and $_.Name -eq 'LetAppsRunInBackground_ForceAllowTheseApps' })
+}
 if ($ap -and $ap.LetAppsRunInBackground_ForceAllowTheseApps) {
     Write-Line "  Background allowed for: $(@($ap.LetAppsRunInBackground_ForceAllowTheseApps) -join ', ')"
 }
@@ -323,7 +358,7 @@ function Get-ScriptAst([string]$Name) {
     $tokens = $null; $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
     if ($errors) { return $null }
-    return $ast
+    return [pscustomobject]@{ Ast = $ast; Tokens = $tokens }
 }
 
 function Get-ConstValue($Node) {
@@ -333,13 +368,17 @@ function Get-ConstValue($Node) {
     return $Node.SafeGetValue()
 }
 
-# Ordered key/value pairs of a constant hashtable literal.
-function ConvertFrom-HashtableAst($Ht) {
-    $h = [ordered]@{}
+# Ordered entries of a constant hashtable literal: Key, Value, Comment (end-of-line comment).
+function ConvertFrom-HashtableAst($Ht, $Tokens) {
+    $list = New-Object System.Collections.Generic.List[object]
     foreach ($kv in $Ht.KeyValuePairs) {
-        try { $h[[string](Get-ConstValue $kv.Item1)] = Get-ConstValue $kv.Item2 } catch { }
+        try { $k = [string](Get-ConstValue $kv.Item1); $v = Get-ConstValue $kv.Item2 } catch { continue }
+        $line = $kv.Item1.Extent.StartLineNumber
+        $c = @($Tokens | Where-Object { $_.Kind -eq 'Comment' -and $_.Extent.StartLineNumber -eq $line } | Select-Object -First 1)
+        $comment = if ($c.Count) { $c[0].Text.TrimStart('#').Trim() } else { '' }
+        $list.Add([pscustomobject]@{ Key = $k; Value = $v; Comment = $comment })
     }
-    return $h
+    return ,$list
 }
 
 # Right-hand side of the top-level assignment "$Var = ...".
@@ -351,12 +390,12 @@ function Get-AssignedValueAst($Ast, [string]$Var) {
     return $null
 }
 
-function Get-ScriptHashtable($Ast, [string]$Var) {
-    $rhs = Get-AssignedValueAst $Ast $Var
-    if (-not $rhs) { return [ordered]@{} }
+function Get-ScriptHashtable($Parsed, [string]$Var) {
+    $rhs = Get-AssignedValueAst $Parsed.Ast $Var
+    if (-not $rhs) { return ,(New-Object System.Collections.Generic.List[object]) }
     $ht = $rhs.Find({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true)
-    if ($ht) { return ConvertFrom-HashtableAst $ht }
-    return [ordered]@{}
+    if ($ht) { return ,(ConvertFrom-HashtableAst $ht $Parsed.Tokens) }
+    return ,(New-Object System.Collections.Generic.List[object])
 }
 
 function Get-ServiceStartMode([string]$Name) {
@@ -370,10 +409,145 @@ function Get-ServiceStartMode([string]$Name) {
     }
 }
 
-function Read-JsonFile([string]$Name) {
-    $p = Join-Path $OutDir $Name
-    if (-not (Test-Path $p)) { return $null }
-    try { $j = Get-Content $p -Raw | ConvertFrom-Json; return $j } catch { return $null }
+function Format-StateValue($v) { if ($null -eq $v) { '(not set)' } else { @($v) -join ';' } }
+
+function New-TweakRow([string]$Script, [string]$Key, [string]$Item, [string]$Note, [bool]$Optional, [bool]$Applied, $Now, $Expected, [string]$Status) {
+    [pscustomobject]@{
+        Script = $Script; Key = $Key; Item = $Item; Note = $Note; Optional = $Optional; Applied = $Applied
+        Now = $(if ($null -eq $Now) { '' } else { [string]$Now }); Expected = [string]$Expected; Status = $Status
+    }
+}
+
+# Status: OK (on target), DIFFERENT (off target), absent (not on this system), present (app still
+# installed, never removed by the script), skipped (not applicable), notarget (old backup, no target).
+# Applied = the item is in that script's backup (or removal log), i.e. the script changed it.
+function Get-TweakState {
+    $rows = New-Object System.Collections.Generic.List[object]
+    $applied = [ordered]@{}
+
+    # --- Services ---
+    $svc = Get-ScriptAst 'SurfacePro5-Services.ps1'
+    $bk = Read-JsonFile 'services-backup.json'
+    $applied.Services = $null -ne $bk
+    $inBackup = @(@($bk) | Where-Object { $_ } | ForEach-Object { $_.Name })
+    if ($svc) {
+        foreach ($set in @(@{ Var = 'Core'; Opt = $false }, @{ Var = 'Optional'; Opt = $true })) {
+            foreach ($e in (Get-ScriptHashtable $svc $set.Var)) {
+                $now = Get-ServiceStartMode $e.Key
+                $status = if (-not $now) { 'absent' } elseif ($now -eq $e.Value) { 'OK' } else { 'DIFFERENT' }
+                $rows.Add((New-TweakRow 'Services' $e.Key $e.Key $e.Comment $set.Opt ($inBackup -contains $e.Key) $now $e.Value $status))
+            }
+        }
+    }
+
+    # --- Scheduled tasks ---
+    $tsk = Get-ScriptAst 'SurfacePro5-Tasks.ps1'
+    $bk = Read-JsonFile 'tasks-backup.json'
+    $applied.Tasks = $null -ne $bk
+    $inBackup = @(@($bk) | Where-Object { $_ } | ForEach-Object { "$($_.Path)$($_.Name)" })
+    if ($tsk) {
+        $rhs = Get-AssignedValueAst $tsk.Ast 'Tasks'
+        $hts = if ($rhs) { @($rhs.FindAll({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true)) } else { @() }
+        foreach ($ht in $hts) {
+            $t = @{}; foreach ($e in (ConvertFrom-HashtableAst $ht $tsk.Tokens)) { $t[$e.Key] = $e.Value }
+            $key = "$($t.Path)$($t.Name)"
+            $task = Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue
+            $now = if ($task) { "$($task.State)" } else { $null }
+            $status = if (-not $task) { 'absent' } elseif ($now -eq 'Disabled') { 'OK' } else { 'DIFFERENT' }
+            $rows.Add((New-TweakRow 'Tasks' $key $key $t.Note $false ($inBackup -contains $key) $now 'Disabled' $status))
+        }
+    }
+
+    # --- Policies ---
+    $pol = Get-ScriptAst 'SurfacePro5-Policies.ps1'
+    $bk = Read-JsonFile 'policies-backup.json'
+    $applied.Policies = $null -ne $bk
+    $inBackup = @(@($bk.Entries) | Where-Object { $_ } | ForEach-Object { "$($_.Path)\$($_.Name)" })
+    $isInsider = [bool]($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds))
+    if ($pol) {
+        $calls = $pol.Ast.FindAll({ param($n)
+            $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'New-Policy' }, $true)
+        foreach ($c in $calls) {
+            $el = $c.CommandElements
+            if ($el.Count -lt 4) { continue }
+            # Calls with computed values (the background-app exception list) are not constants: skipped here.
+            try { $path = [string](Get-ConstValue $el[1]); $name = [string](Get-ConstValue $el[2]); $value = Get-ConstValue $el[3] } catch { continue }
+            $note = ''; if ($el.Count -ge 5) { try { $note = [string](Get-ConstValue $el[4]) } catch { } }
+            $p = $c.Parent
+            while ($p -and -not ($p -is [System.Management.Automation.Language.AssignmentStatementAst])) { $p = $p.Parent }
+            $optional = -not ($p -and $p.Left.Extent.Text -eq '$Core')
+            $key = "$path\$name"
+            $item = Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue
+            $now = if ($item) { Format-StateValue $item.$name } else { '(not set)' }
+            $exp = Format-StateValue $value
+            $status = if ($name -eq 'AllowTelemetry' -and $isInsider) { 'skipped' } elseif ($now -eq $exp) { 'OK' } else { 'DIFFERENT' }
+            $rows.Add((New-TweakRow 'Policies' $key $name $note $optional ($inBackup -contains $key) $now $exp $status))
+        }
+    }
+
+    # --- Power (what the script set, from its backup) ---
+    $pow = Get-ScriptAst 'SurfacePro5-Power.ps1'
+    $powerKeys = @{}
+    if ($pow) { foreach ($e in (Get-ScriptHashtable $pow 'PowerKeys')) { $powerKeys[$e.Key] = [string]$e.Value } }
+    $bk = Read-JsonFile 'power-backup.json'
+    $applied.Power = $null -ne $bk
+    if ($bk) {
+        foreach ($v in @($bk.Values)) {
+            if (-not $v) { continue }
+            $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
+            $key = $powerKeys["$($v.Sub)/$($v.Setting)/$side"]; if (-not $key) { $key = "$($v.Sub)/$($v.Setting)/$side" }
+            $cur = Get-AcDc $scheme $v.Sub $v.Setting
+            $now = if ($cur) { if ($side -eq 'AC') { $cur.Ac } else { $cur.Dc } } else { $null }
+            $status = if ($null -eq $v.Target) { 'notarget' } elseif ($null -eq $now) { 'absent' } elseif ([int]$now -eq [int]$v.Target) { 'OK' } else { 'DIFFERENT' }
+            $rows.Add((New-TweakRow 'Power' $key "$($v.Sub)/$($v.Setting) $side" '' $false $true $now $v.Target $status))
+        }
+        foreach ($r in @($bk.Registry)) {
+            if (-not $r) { continue }
+            $key = $powerKeys["$($r.Path)|$($r.Name)"]; if (-not $key) { $key = "$($r.Path)\$($r.Name)" }
+            $item = Get-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue
+            $now = if ($item) { $item.($r.Name) } else { $null }
+            $status = if ($null -eq $r.Target) { 'notarget' } elseif ($null -ne $now -and [int]$now -eq [int]$r.Target) { 'OK' } else { 'DIFFERENT' }
+            $rows.Add((New-TweakRow 'Power' $key "$($r.Path)\$($r.Name)" '' $false $true $now $r.Target $status))
+        }
+    }
+
+    # --- Apps ---
+    $app = Get-ScriptAst 'SurfacePro5-Apps.ps1'
+    $log = Read-JsonFile 'apps-removed.json'
+    $applied.Apps = $null -ne $log
+    $removed = @{}; foreach ($l in @($log)) { if ($l) { $removed[[string]$l.Name] = $l } }
+    if ($app) {
+        $installed = @{}; foreach ($p in @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)) { $installed[$p.Name] = $p.PackageFamilyName }
+        $provNames = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object DisplayName)
+        foreach ($set in @(@{ Var = 'Core'; Opt = $false }, @{ Var = 'Optional'; Opt = $true })) {
+            foreach ($e in (Get-ScriptHashtable $app $set.Var)) {
+                $inst = $installed.ContainsKey($e.Key); $prov = $provNames -contains $e.Key
+                $now = if ($inst -and $prov) { 'installed + provisioned' } elseif ($inst) { 'installed' } elseif ($prov) { 'provisioned' } else { 'removed' }
+                $wasRemoved = $removed.ContainsKey($e.Key)
+                $status = if ($now -eq 'removed') { 'OK' } elseif ($wasRemoved) { 'DIFFERENT' } else { 'present' }
+                $row = New-TweakRow 'Apps' $e.Key $e.Key ([string]$e.Value) $set.Opt $wasRemoved $now 'removed' $status
+                $pfn = if ($inst) { $installed[$e.Key] } elseif ($wasRemoved) { $removed[$e.Key].PackageFamilyName } else { $null }
+                $row | Add-Member -NotePropertyName PackageFamilyName -NotePropertyValue $pfn
+                $rows.Add($row)
+            }
+        }
+    }
+
+    # Current value of every power setting the Power script knows (for the GUI power tab).
+    $powerNow = foreach ($k in $powerKeys.Keys) {
+        $name = $powerKeys[$k]
+        if ($k -like '*|*') {
+            $path, $vn = $k -split '\|', 2
+            $item = Get-ItemProperty -Path $path -Name $vn -ErrorAction SilentlyContinue
+            [pscustomobject]@{ Key = $name; Value = $(if ($item) { $item.$vn } else { $null }) }
+        } else {
+            $sub, $set, $side = $k -split '/'
+            $cur = Get-AcDc $scheme $sub $set
+            [pscustomobject]@{ Key = $name; Value = $(if ($cur) { if ($side -eq 'AC') { $cur.Ac } else { $cur.Dc } } else { $null }) }
+        }
+    }
+
+    [pscustomobject]@{ Rows = $rows; Applied = $applied; PowerNow = @($powerNow) }
 }
 
 # Prints one summary line plus the items that are off target.
@@ -381,142 +555,48 @@ function Write-TweakResult([string]$Title, $Rows) {
     $rows = @($Rows)
     $ok    = @($rows | Where-Object { $_.Status -eq 'OK' }).Count
     $bad   = @($rows | Where-Object { $_.Status -eq 'DIFFERENT' })
-    $other = @($rows | Where-Object { $_.Status -notin 'OK', 'DIFFERENT' })
+    $other = @($rows | Where-Object { $_.Status -notin 'OK', 'DIFFERENT', 'present' })
     $color = if ($bad.Count) { 'Yellow' } else { 'Green' }
     $extra = if ($other.Count) { ", $($other.Count) not checked (absent/skipped)" } else { '' }
     Write-Line ("  {0}: {1} of {2} on target{3}" -f $Title, $ok, ($ok + $bad.Count), $extra) $color
-    foreach ($r in $bad) { Write-Line ("      DIFFERENT  {0}: now {1}, expected {2}" -f $r.Item, $r.Now, $r.Expected) 'Yellow' }
+    foreach ($r in $bad) { Write-Line ("      DIFFERENT  {0}: now {1}, expected {2}" -f $r.Key, $r.Now, $r.Expected) 'Yellow' }
 }
+
+$tweak = Get-TweakState
+$CheckState.Tweaks   = @(foreach ($x in $tweak.Rows) { $x })   # foreach form: @($genericList) can throw "Argument types do not match"
+$CheckState.PowerNow = $tweak.PowerNow
 
 Write-Section 'Tweak state (current value vs what the scripts set)'
-$fmt = { param($v) if ($null -eq $v) { '(not set)' } else { @($v) -join ';' } }
-
-# --- Services ---------------------------------------------------------------
-$svcAst = Get-ScriptAst 'SurfacePro5-Services.ps1'
-$svcBackup = Read-JsonFile 'services-backup.json'
-if (-not $svcAst) { Write-Line '  Services: SurfacePro5-Services.ps1 not found next to this script' 'Yellow' }
-elseif ($null -eq $svcBackup) { Write-Line '  Services: not applied (no backup file)' }
-else {
-    $changedSvc = @($svcBackup | ForEach-Object { $_.Name })
-    $want = Get-ScriptHashtable $svcAst 'Core'
-    $opt  = Get-ScriptHashtable $svcAst 'Optional'
-    foreach ($k in $opt.Keys) { if ($changedSvc -contains $k) { $want[$k] = $opt[$k] } }   # optional only if it was applied
-    $rows = foreach ($name in $want.Keys) {
-        $now = Get-ServiceStartMode $name
-        $status = if (-not $now) { 'absent' } elseif ($now -eq $want[$name]) { 'OK' } else { 'DIFFERENT' }
-        [pscustomobject]@{ Item = $name; Now = $now; Expected = $want[$name]; Status = $status }
+foreach ($script in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
+    if (-not (Test-Path (Join-Path $PSScriptRoot "SurfacePro5-$script.ps1"))) { Write-Line "  ${script}: SurfacePro5-$script.ps1 not found next to this script" 'Yellow'; continue }
+    if (-not $tweak.Applied[$script]) { Write-Line "  ${script}: not applied (no backup file)"; continue }
+    # Optional items count only if the script actually applied them.
+    $mine = @($tweak.Rows | Where-Object { $_.Script -eq $script -and (-not $_.Optional -or $_.Applied) })
+    $pb = if ($script -eq 'Power') { Read-JsonFile 'power-backup.json' } else { $null }
+    if ($pb -and $pb.Scheme -and $pb.Scheme -ne $scheme) {
+        Write-Line "  Power: backup is for scheme $($pb.Scheme), but $scheme is active - values below are for the active one" 'Yellow'
     }
-    Write-TweakResult 'Services' $rows
+    if ($script -eq 'Power' -and @($mine | Where-Object { $_.Status -eq 'notarget' }).Count) {
+        Write-Line '  Power: backup is from an older version without targets - run SurfacePro5-Power.ps1 once more.' 'Yellow'
+    }
+    Write-TweakResult $script $mine
+    if ($script -eq 'Apps') {
+        $kept = @($mine | Where-Object { $_.Status -eq 'present' } | ForEach-Object Key)
+        if ($kept.Count) { Write-Line "      kept (never removed, e.g. -Exclude): $($kept -join ', ')" }
+    }
 }
-
-# --- Scheduled tasks --------------------------------------------------------
-$taskAst = Get-ScriptAst 'SurfacePro5-Tasks.ps1'
-$taskBackup = Read-JsonFile 'tasks-backup.json'
-if (-not $taskAst) { Write-Line '  Tasks: SurfacePro5-Tasks.ps1 not found next to this script' 'Yellow' }
-elseif ($null -eq $taskBackup) { Write-Line '  Tasks: not applied (no backup file)' }
-else {
-    $rhs = Get-AssignedValueAst $taskAst 'Tasks'
-    $list = if ($rhs) { @($rhs.FindAll({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true) | ForEach-Object { ConvertFrom-HashtableAst $_ }) } else { @() }
-    $rows = foreach ($t in $list) {
-        $task = Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue
-        $now = if ($task) { "$($task.State)" } else { $null }
-        $status = if (-not $task) { 'absent' } elseif ($now -eq 'Disabled') { 'OK' } else { 'DIFFERENT' }
-        [pscustomobject]@{ Item = "$($t.Path)$($t.Name)"; Now = $now; Expected = 'Disabled'; Status = $status }
-    }
-    Write-TweakResult 'Tasks' $rows
-}
-
-# --- Policies ---------------------------------------------------------------
-$polAst = Get-ScriptAst 'SurfacePro5-Policies.ps1'
-$polBackup = Read-JsonFile 'policies-backup.json'
-if (-not $polAst) { Write-Line '  Policies: SurfacePro5-Policies.ps1 not found next to this script' 'Yellow' }
-elseif ($null -eq $polBackup) { Write-Line '  Policies: not applied (no backup file)' }
-else {
-    $changedPol = @(@($polBackup.Entries) | Where-Object { $_ } | ForEach-Object { "$($_.Path)|$($_.Name)" })
-    $calls = $polAst.FindAll({ param($n)
-        $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'New-Policy' }, $true)
-    $isInsider = [bool]($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds))
-    $rows = foreach ($c in $calls) {
-        $el = $c.CommandElements
-        if ($el.Count -lt 4) { continue }
-        try { $path = [string](Get-ConstValue $el[1]); $name = [string](Get-ConstValue $el[2]); $value = Get-ConstValue $el[3] } catch { continue }
-        # Which list is this call in? Optional items are checked only if they were applied.
-        $p = $c.Parent
-        while ($p -and -not ($p -is [System.Management.Automation.Language.AssignmentStatementAst])) { $p = $p.Parent }
-        $list = if ($p) { $p.Left.Extent.Text } else { '' }
-        if ($list -ne '$Core' -and $changedPol -notcontains "$path|$name") { continue }
-        if ($name -eq 'AllowTelemetry' -and $isInsider) { continue }
-        $item = Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue
-        $now = if ($item) { $item.$name } else { $null }
-        $status = if ((& $fmt $now) -eq (& $fmt $value)) { 'OK' } else { 'DIFFERENT' }
-        [pscustomobject]@{ Item = "$path\$name"; Now = (& $fmt $now); Expected = (& $fmt $value); Status = $status }
-    }
-    # Background-app exceptions are not a literal in the script; check them against the backup.
-    $fa = @(@($polBackup.Entries) | Where-Object { $_ -and $_.Name -eq 'LetAppsRunInBackground_ForceAllowTheseApps' })
-    if ($fa.Count) {
-        $item = Get-ItemProperty -Path $fa[0].Path -Name $fa[0].Name -ErrorAction SilentlyContinue
-        $now = if ($item) { & $fmt $item.($fa[0].Name) } else { '(not set)' }
-        Write-Line "  Background-app exceptions now: $now"
-    }
-    Write-TweakResult 'Policies' $rows
-    Write-Line '  (HKCU values are checked for the account running this script.)'
-}
-
-# --- Power ------------------------------------------------------------------
-$powBackup = Read-JsonFile 'power-backup.json'
-if ($null -eq $powBackup) { Write-Line '  Power: not applied (no backup file)' }
-else {
-    $pScheme = if ($powBackup.Scheme) { [string]$powBackup.Scheme } else { $scheme }
-    if ($pScheme -ne $scheme) { Write-Line "  Power: backup is for scheme $pScheme, but $scheme is active - values below are for the active one" 'Yellow' }
-    $rows = foreach ($v in @($powBackup.Values)) {
-        if (-not $v) { continue }
-        $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
-        $label = "$($v.Sub)/$($v.Setting) $side"
-        if ($null -eq $v.Target) { [pscustomobject]@{ Item = $label; Now = ''; Expected = ''; Status = 'no target (backup from an older version; re-run the Power script)' }; continue }
-        $cur = Get-AcDc $scheme $v.Sub $v.Setting
-        $now = if ($cur) { if ($side -eq 'AC') { $cur.Ac } else { $cur.Dc } } else { $null }
-        $status = if ($null -eq $now) { 'absent' } elseif ([int]$now -eq [int]$v.Target) { 'OK' } else { 'DIFFERENT' }
-        [pscustomobject]@{ Item = $label; Now = $now; Expected = $v.Target; Status = $status }
-    }
-    $rows = @($rows) + @(foreach ($r in @($powBackup.Registry)) {
-        if (-not $r -or $null -eq $r.Target) { continue }
-        $item = Get-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue
-        $now = if ($item) { $item.($r.Name) } else { $null }
-        $status = if ($null -ne $now -and [int]$now -eq [int]$r.Target) { 'OK' } else { 'DIFFERENT' }
-        [pscustomobject]@{ Item = "$($r.Path)\$($r.Name)"; Now = (& $fmt $now); Expected = $r.Target; Status = $status }
-    })
-    Write-TweakResult 'Power' $rows
-}
-
-# --- Apps -------------------------------------------------------------------
-$appAst = Get-ScriptAst 'SurfacePro5-Apps.ps1'
-$appLog = Read-JsonFile 'apps-removed.json'
-if (-not $appAst) { Write-Line '  Apps: SurfacePro5-Apps.ps1 not found next to this script' 'Yellow' }
-elseif ($null -eq $appLog) { Write-Line '  Apps: not applied (no apps-removed.json)' }
-else {
-    $removedNames = @(@($appLog) | Where-Object { $_ } | ForEach-Object { $_.Name })
-    $installedNames = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | ForEach-Object Name)
-    $provNames = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object DisplayName)
-    $core = Get-ScriptHashtable $appAst 'Core'
-    $opt  = Get-ScriptHashtable $appAst 'Optional'
-    $names = @($core.Keys) + @($opt.Keys | Where-Object { $removedNames -contains $_ })
-    $rows = foreach ($n in $names) {
-        $inst = $installedNames -contains $n
-        $prov = $provNames -contains $n
-        $now = if ($inst -and $prov) { 'installed + provisioned' } elseif ($inst) { 'installed' } elseif ($prov) { 'provisioned' } else { 'removed' }
-        # A core app that was never removed by the script was probably kept with -Exclude.
-        $status = if ($now -eq 'removed') { 'OK' } elseif ($removedNames -contains $n) { 'DIFFERENT' } else { 'kept (never removed, e.g. -Exclude)' }
-        [pscustomobject]@{ Item = $n; Now = $now; Expected = 'removed'; Status = $status }
-    }
-    Write-TweakResult 'Apps' $rows
-    $kept = @($rows | Where-Object { $_.Status -like 'kept*' -and $_.Now -ne 'removed' } | ForEach-Object Item)
-    if ($kept.Count) { Write-Line "      kept: $($kept -join ', ')" }
-}
+Write-Line '  (HKCU values are checked for the account running this script.)'
 Write-Line '  DIFFERENT after a Windows update: run that script again (the original values in the backups stay).'
 
 # ---------------------------------------------------------------------------
 # CPU
 # ---------------------------------------------------------------------------
+if ($StateJson) {
+    New-Item -ItemType Directory -Path (Split-Path $StateJson -Parent) -Force -ErrorAction SilentlyContinue | Out-Null
+    $CheckState | ConvertTo-Json -Depth 6 | Set-Content -Path $StateJson -Encoding UTF8
+    return
+}
+
 if ($CpuSeconds -gt 0) {
     Write-Section "Top processes by CPU over $CpuSeconds s (% of all cores)"
     Write-Host '  sampling...' -ForegroundColor DarkGray

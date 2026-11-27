@@ -18,19 +18,29 @@
     Also apply the optional list (SysMain, print spooler, location).
     Read the comments in $Optional first.
 
+.PARAMETER Exclude
+    Service names (wildcards allowed) to leave alone even if they are in the lists.
+
 .PARAMETER Undo
     Restore the startup types saved in the backup file.
+
+.PARAMETER Only
+    With -Undo: restore only these services (wildcards allowed); the rest stay in the backup.
 
 .EXAMPLE
     .\SurfacePro5-Services.ps1 -DryRun
     .\SurfacePro5-Services.ps1
     .\SurfacePro5-Services.ps1 -IncludeOptional
+    .\SurfacePro5-Services.ps1 -Exclude SysMain, Spooler -IncludeOptional
     .\SurfacePro5-Services.ps1 -Undo
+    .\SurfacePro5-Services.ps1 -Undo -Only XboxGipSvc
 #>
 [CmdletBinding()]
 param(
     [switch]$Undo,
     [switch]$IncludeOptional,
+    [string[]]$Exclude,
+    [string[]]$Only,
     [switch]$DryRun
 )
 
@@ -117,6 +127,11 @@ function Set-StartMode([string]$Name, [string]$Mode) {
     if ($LASTEXITCODE -ne 0) { throw "sc.exe failed for ${Name}: $out" }
 }
 
+function Test-NameMatch([string]$Name, [string[]]$Patterns) {
+    foreach ($p in @($Patterns)) { if ($p -and $Name -like $p) { return $true } }
+    return $false
+}
+
 function Save-Backup($Backup) {
     New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
     $list = @($Backup.Keys | ForEach-Object { [pscustomobject]@{ Name = $_; StartMode = $Backup[$_] } })
@@ -133,24 +148,28 @@ if ($Undo) {
     }
     $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json   # assign first: PS 5.1 emits JSON arrays as one object
     $failed = 0
+    $remaining = [ordered]@{}   # entries that stay in the backup (not selected by -Only, or failed)
     foreach ($item in $saved) {
-        if (-not $item -or $item.StartMode -like 'Raw:*') { continue }
+        if (-not $item) { continue }
+        if ($Only -and -not (Test-NameMatch $item.Name $Only)) { $remaining[$item.Name] = $item.StartMode; continue }
+        if ($item.StartMode -like 'Raw:*') {
+            Write-Warning "$($item.Name): original start type '$($item.StartMode)' cannot be set with sc.exe - dropped from the backup."
+            continue
+        }
         if ($DryRun) { Write-Host "[DryRun] $($item.Name) -> $($item.StartMode)"; continue }
         try {
             Set-StartMode $item.Name $item.StartMode
             Write-Host "Restored $($item.Name) -> $($item.StartMode)" -ForegroundColor Green
         } catch {
             $failed++
+            $remaining[$item.Name] = $item.StartMode
             Write-Warning $_
         }
     }
     if (-not $DryRun) {
-        if ($failed) {
-            Write-Warning "$failed service(s) were not restored; backup kept at $BackupFile."
-        } else {
-            Remove-Item $BackupFile -ErrorAction SilentlyContinue
-            Write-Host "`nDone. Reboot to apply." -ForegroundColor Cyan
-        }
+        if ($remaining.Count) { Save-Backup $remaining } else { Remove-Item $BackupFile -ErrorAction SilentlyContinue }
+        if ($failed) { Write-Warning "$failed service(s) were not restored; they stay in $BackupFile." }
+        Write-Host "`nDone. Reboot to apply." -ForegroundColor Cyan
     }
     return
 }
@@ -172,6 +191,7 @@ if (Test-Path $BackupFile) {
 foreach ($name in $plan.Keys) {
     $target = $plan[$name]
     if ($Protected -contains $name) { Write-Warning "$name is protected - skipped."; continue }
+    if (Test-NameMatch $name $Exclude) { Write-Host "$name excluded - kept." -ForegroundColor DarkGray; continue }
 
     $current = Get-StartMode $name
     if (-not $current)        { Write-Host "$name not present - skipped." -ForegroundColor DarkGray; continue }

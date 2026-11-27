@@ -30,8 +30,16 @@
     LetAppsRunInBackground is applied (written to LetAppsRunInBackground_ForceAllowTheseApps).
     Find a name with: Get-AppxPackage *WhatsApp* | ForEach-Object PackageFamilyName
 
+.PARAMETER Exclude
+    Values to leave alone, as "<Path>\<Name>" (wildcards allowed),
+    e.g. '*\Edge\NetworkPredictionOptions' or 'HKCU:*ContentDeliveryManager*'.
+
 .PARAMETER Undo
     Restore the values saved in the backup file and remove keys this script created.
+
+.PARAMETER Only
+    With -Undo: restore only these values ("<Path>\<Name>", wildcards allowed);
+    the rest stay in the backup.
 
 .EXAMPLE
     .\SurfacePro5-Policies.ps1 -DryRun
@@ -39,7 +47,9 @@
     .\SurfacePro5-Policies.ps1 -IncludeOptional
     .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground
     .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground -AllowBackgroundApps 5319275A.WhatsAppDesktop_cv1g1gvanyjgm
+    .\SurfacePro5-Policies.ps1 -Exclude '*\Edge\NetworkPredictionOptions'
     .\SurfacePro5-Policies.ps1 -Undo
+    .\SurfacePro5-Policies.ps1 -Undo -Only '*\Edge\NetworkPredictionOptions'
 #>
 [CmdletBinding()]
 param(
@@ -48,6 +58,8 @@ param(
     [ValidateSet('LetAppsRunInBackground')]
     [string[]]$OptionalItem,
     [string[]]$AllowBackgroundApps,
+    [string[]]$Exclude,
+    [string[]]$Only,
     [switch]$DryRun
 )
 
@@ -233,11 +245,17 @@ function Set-PolicyValue([string]$Path, [string]$Name, $Value, [string]$Type = '
 
 function Format-Value($Value) { if ($null -eq $Value) { '(not set)' } else { @($Value) -join ';' } }
 
+function Test-NameMatch([string]$Name, [string[]]$Patterns) {
+    foreach ($p in @($Patterns)) { if ($p -and $Name -like $p) { return $true } }
+    return $false
+}
+
 function Save-Backup($Backup) {
     New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
     [pscustomobject]@{
-        Entries     = @($Backup.Entries.Values)
-        CreatedKeys = @($Backup.CreatedKeys)
+        # foreach form: @($emptyGenericList) inside a hashtable literal throws "Argument types do not match".
+        Entries     = @(foreach ($x in $Backup.Entries.Values) { $x })
+        CreatedKeys = @(foreach ($x in $Backup.CreatedKeys) { $x })
     } | ConvertTo-Json -Depth 4 | Set-Content -Path $BackupFile -Encoding UTF8
 }
 
@@ -264,8 +282,11 @@ if ($Undo) {
     }
     $backup = Read-Backup
     $failed = 0
+    $remaining = [ordered]@{}   # entries that stay in the backup (not selected by -Only, or failed)
 
-    foreach ($v in @($backup.Entries.Values)) {
+    foreach ($id in @($backup.Entries.Keys)) {
+        $v = $backup.Entries[$id]
+        if ($Only -and -not (Test-NameMatch "$($v.Path)\$($v.Name)" $Only)) { $remaining[$id] = $v; continue }
         if ($v.Existed) {
             $kind = if ($v.Kind) { [string]$v.Kind } else { 'DWord' }   # backups from older versions have no Kind
             $shown = Format-Value $v.OldValue
@@ -273,18 +294,19 @@ if ($Undo) {
             try {
                 Set-PolicyValue $v.Path $v.Name $v.OldValue $kind
                 Write-Host "Restored $($v.Path)\$($v.Name) = $shown" -ForegroundColor Green
-            } catch { $failed++; Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
+            } catch { $failed++; $remaining[$id] = $v; Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
         } else {
             if ($DryRun) { Write-Host "[DryRun] remove $($v.Path)\$($v.Name)" -ForegroundColor Yellow; continue }
             if ($null -eq (Get-PolicyValue $v.Path $v.Name)) { continue }
             try {
                 Remove-ItemProperty -Path $v.Path -Name $v.Name -ErrorAction Stop
                 Write-Host "Removed $($v.Path)\$($v.Name)" -ForegroundColor Green
-            } catch { $failed++; Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
+            } catch { $failed++; $remaining[$id] = $v; Write-Warning "$($v.Path)\$($v.Name): $($_.Exception.Message)" }
         }
     }
 
     # Delete keys this script created, deepest first, only if they are empty now.
+    $keptKeys = New-Object System.Collections.Generic.List[string]
     foreach ($k in ($backup.CreatedKeys | Sort-Object Length -Descending)) {
         if (-not (Test-Path $k)) { continue }
         $key = Get-Item $k
@@ -292,16 +314,21 @@ if ($Undo) {
             if ($DryRun) { Write-Host "[DryRun] remove empty key $k" -ForegroundColor Yellow; continue }
             Remove-Item $k -ErrorAction SilentlyContinue
             Write-Host "Removed empty key $k" -ForegroundColor DarkGray
+        } else {
+            $keptKeys.Add($k)
         }
     }
 
     if (-not $DryRun) {
-        if ($failed) {
-            Write-Warning "$failed value(s) were not restored; backup kept at $BackupFile. Fix the cause and run -Undo again."
+        if ($remaining.Count) {
+            $backup.Entries = $remaining
+            $backup.CreatedKeys = $keptKeys
+            Save-Backup $backup
         } else {
             Remove-Item $BackupFile -ErrorAction SilentlyContinue
-            Write-Host "`nDone. Reboot to apply (restart Edge for Edge policies)." -ForegroundColor Cyan
         }
+        if ($failed) { Write-Warning "$failed value(s) were not restored; they stay in $BackupFile. Fix the cause and run -Undo again." }
+        Write-Host "`nDone. Reboot to apply (restart Edge for Edge policies)." -ForegroundColor Cyan
     }
     return
 }
@@ -335,6 +362,7 @@ if ($insider) {
 
 foreach ($p in $plan) {
     $id = "$($p.Path)|$($p.Name)"
+    if (Test-NameMatch "$($p.Path)\$($p.Name)" $Exclude) { Write-Host "$($p.Name) excluded - kept." -ForegroundColor DarkGray; continue }
     $current = Get-PolicyValue $p.Path $p.Name
 
     $target = Format-Value $p.Value

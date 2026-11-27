@@ -19,17 +19,29 @@
 .PARAMETER DryRun
     Show what would change without changing anything.
 
+.PARAMETER Exclude
+    Tasks to leave alone, as "<TaskPath><TaskName>" (wildcards allowed),
+    e.g. '\Microsoft\Windows\Maintenance\WinSAT' or '*Appraiser*'.
+
 .PARAMETER Undo
     Re-enable the tasks this script disabled.
+
+.PARAMETER Only
+    With -Undo: re-enable only these tasks ("<TaskPath><TaskName>", wildcards allowed);
+    the rest stay in the backup.
 
 .EXAMPLE
     .\SurfacePro5-Tasks.ps1 -DryRun
     .\SurfacePro5-Tasks.ps1
+    .\SurfacePro5-Tasks.ps1 -Exclude '*Appraiser*'
     .\SurfacePro5-Tasks.ps1 -Undo
+    .\SurfacePro5-Tasks.ps1 -Undo -Only '*Appraiser*'
 #>
 [CmdletBinding()]
 param(
     [switch]$Undo,
+    [string[]]$Exclude,
+    [string[]]$Only,
     [switch]$DryRun
 )
 
@@ -71,6 +83,16 @@ $Tasks = @(
     @{ Path = '\Microsoft\Office\';                        Name = 'OfficeTelemetryAgentFallBack2016';      Note = 'Office telemetry (if Office is installed)' }
 )
 
+function Test-NameMatch([string]$Name, [string[]]$Patterns) {
+    foreach ($p in @($Patterns)) { if ($p -and $Name -like $p) { return $true } }
+    return $false
+}
+
+function Save-Backup($Entries) {
+    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
+    ConvertTo-Json -InputObject @(foreach ($x in $Entries) { $x }) | Set-Content -Path $BackupFile -Encoding UTF8
+}
+
 # ---------------------------------------------------------------------------
 # Undo
 # ---------------------------------------------------------------------------
@@ -80,15 +102,28 @@ if ($Undo) {
         return
     }
     $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json   # assign first: PS 5.1 emits JSON arrays as one object
+    $failed = 0
+    $remaining = New-Object System.Collections.Generic.List[object]   # not selected by -Only, or failed
     foreach ($t in $saved) {
-        if ($DryRun) { Write-Host "[DryRun] enable $($t.Path)$($t.Name)" -ForegroundColor Yellow; continue }
+        if (-not $t) { continue }
+        $full = "$($t.Path)$($t.Name)"
+        if ($Only -and -not (Test-NameMatch $full $Only)) { $remaining.Add($t); continue }
+        if ($DryRun) { Write-Host "[DryRun] enable $full" -ForegroundColor Yellow; continue }
         try {
             Enable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction Stop | Out-Null
-            Write-Host "Enabled $($t.Path)$($t.Name)" -ForegroundColor Green
-        } catch { Write-Warning "$($t.Path)$($t.Name): $($_.Exception.Message)" }
+            Write-Host "Enabled $full" -ForegroundColor Green
+        } catch {
+            if (-not (Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue)) {
+                Write-Warning "${full}: no longer exists - dropped from the backup."
+            } else {
+                $failed++; $remaining.Add($t)
+                Write-Warning "${full}: $($_.Exception.Message)"
+            }
+        }
     }
     if (-not $DryRun) {
-        Remove-Item $BackupFile -ErrorAction SilentlyContinue
+        if ($remaining.Count) { Save-Backup $remaining } else { Remove-Item $BackupFile -ErrorAction SilentlyContinue }
+        if ($failed) { Write-Warning "$failed task(s) were not re-enabled; they stay in $BackupFile." }
         Write-Host "`nDone." -ForegroundColor Cyan
     }
     return
@@ -105,23 +140,25 @@ if (Test-Path $BackupFile) {
 
 foreach ($t in $Tasks) {
     $full = "$($t.Path)$($t.Name)"
+    if (Test-NameMatch $full $Exclude) { Write-Host "$full excluded - kept." -ForegroundColor DarkGray; continue }
     $task = Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue
     if (-not $task)                  { Write-Host "$full not present - skipped." -ForegroundColor DarkGray; continue }
     if ($task.State -eq 'Disabled')  { Write-Host "$full already disabled."; continue }
     if ($DryRun)                     { Write-Host "[DryRun] disable $full  ($($t.Note))" -ForegroundColor Yellow; continue }
 
+    # Record BEFORE changing; drop the record again if disabling fails.
+    $isNew = -not $backup.Contains($full)
+    if ($isNew) { $backup[$full] = [pscustomobject]@{ Path = $t.Path; Name = $t.Name }; Save-Backup $backup.Values }
     try {
         Disable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction Stop | Out-Null
-        if (-not $backup.Contains($full)) { $backup[$full] = [pscustomobject]@{ Path = $t.Path; Name = $t.Name } }
         Write-Host "Disabled $full  ($($t.Note))" -ForegroundColor Green
     } catch {
+        if ($isNew) { $backup.Remove($full); Save-Backup $backup.Values }
         Write-Warning "${full}: $($_.Exception.Message)"
     }
 }
 
 if (-not $DryRun -and $backup.Count) {
-    New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
-    ConvertTo-Json -InputObject @($backup.Values) | Set-Content -Path $BackupFile -Encoding UTF8
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
     Write-Host 'Roll back with: .\SurfacePro5-Tasks.ps1 -Undo' -ForegroundColor Cyan
 }

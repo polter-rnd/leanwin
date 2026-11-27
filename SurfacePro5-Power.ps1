@@ -63,8 +63,17 @@
 .PARAMETER DryRun
     Show what would change without changing anything.
 
+.PARAMETER Exclude
+    Setting keys to leave alone (wildcards allowed): TurboDC, EppDC, TurboAC, EnergySaver,
+    PcieAspm, UsbSuspend, WifiPower, GraphicsDC, GraphicsAC, WakeTimers, HibernateIdle,
+    LidHibernate, NetStandby, MaintenanceWake.
+
 .PARAMETER Undo
     Restore the saved values.
+
+.PARAMETER Only
+    With -Undo: restore only these setting keys (same names as -Exclude); the rest stay
+    in the backup.
 
 .EXAMPLE
     .\SurfacePro5-Power.ps1 -DryRun
@@ -75,7 +84,9 @@
     .\SurfacePro5-Power.ps1 -KeepTurbo -Epp 85
     .\SurfacePro5-Power.ps1 -DisconnectedStandby
     .\SurfacePro5-Power.ps1 -MaxPerformanceOnAC
+    .\SurfacePro5-Power.ps1 -Exclude WifiPower, UsbSuspend
     .\SurfacePro5-Power.ps1 -Undo
+    .\SurfacePro5-Power.ps1 -Undo -Only GraphicsAC, TurboAC
 #>
 [CmdletBinding()]
 param(
@@ -89,7 +100,9 @@ param(
     [switch]$HibernateOnLid,
     [switch]$DisconnectedStandby,
     [switch]$MaxPerformanceOnAC,
+    [string[]]$Exclude,
     [switch]$Undo,
+    [string[]]$Only,
     [switch]$DryRun
 )
 
@@ -97,9 +110,38 @@ $ErrorActionPreference = 'Stop'
 $BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
 $BackupFile = Join-Path $BackupDir 'power-backup.json'
 
+# Short names for -Exclude / -Only, by "Sub/Setting/Side". SurfaceCheck.ps1 reads this table too.
+$PowerKeys = @{
+    'SUB_PROCESSOR/PERFBOOSTMODE/DC'   = 'TurboDC'
+    'SUB_PROCESSOR/PERFBOOSTMODE/AC'   = 'TurboAC'
+    'SUB_PROCESSOR/PERFEPP/DC'         = 'EppDC'
+    'SUB_ENERGYSAVER/ESBATTTHRESHOLD/DC' = 'EnergySaver'
+    'SUB_PCIEXPRESS/ASPM/DC'           = 'PcieAspm'
+    '2a737441-1930-4402-8d77-b2bebba308a3/48e6b7a6-50f5-4782-a5d4-53bb8f07e226/DC' = 'UsbSuspend'
+    '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1/12bbebe6-58d6-4636-95bb-3217ef867c1a/DC' = 'WifiPower'
+    '44f3beca-a7c0-460e-9df2-bb8b99e0cba6/3619c3f2-afb2-4afc-b0e9-e7fef372de36/DC' = 'GraphicsDC'
+    '44f3beca-a7c0-460e-9df2-bb8b99e0cba6/3619c3f2-afb2-4afc-b0e9-e7fef372de36/AC' = 'GraphicsAC'
+    'SUB_SLEEP/RTCWAKE/DC'             = 'WakeTimers'
+    'SUB_SLEEP/HIBERNATEIDLE/DC'       = 'HibernateIdle'
+    'SUB_BUTTONS/LIDACTION/DC'         = 'LidHibernate'
+    'fea3413e-7e05-4911-9a71-700331f1c294/f15576e8-98b7-4186-b944-eafa664402d9/DC' = 'NetStandby'
+    'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance|WakeUp' = 'MaintenanceWake'
+}
+
+function Get-PowerKey([string]$Sub, [string]$Setting, [string]$Side) {
+    $k = $PowerKeys["$Sub/$Setting/$Side"]
+    if ($k) { return $k }
+    return "$Sub/$Setting/$Side"
+}
+
+function Test-NameMatch([string]$Name, [string[]]$Patterns) {
+    foreach ($p in @($Patterns)) { if ($p -and $Name -like $p) { return $true } }
+    return $false
+}
+
 # Side: DC = on battery, AC = plugged in.
 function New-PowerSetting([string]$Sub, [string]$Setting, [string]$Side, [int]$Value, [string]$Note, [switch]$NeedsHibernate) {
-    [pscustomobject]@{ Sub = $Sub; Setting = $Setting; Side = $Side; Value = $Value; Note = $Note; NeedsHibernate = [bool]$NeedsHibernate }
+    [pscustomobject]@{ Key = (Get-PowerKey $Sub $Setting $Side); Sub = $Sub; Setting = $Setting; Side = $Side; Value = $Value; Note = $Note; NeedsHibernate = [bool]$NeedsHibernate }
 }
 
 $Settings = @(
@@ -128,7 +170,7 @@ if ($MaxPerformanceOnAC) {
 }
 
 $RegSettings = @(
-    [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'; Name = 'WakeUp'; Value = 0; Note = 'Automatic maintenance may not wake the PC' }
+    [pscustomobject]@{ Key = 'MaintenanceWake'; Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'; Name = 'WakeUp'; Value = 0; Note = 'Automatic maintenance may not wake the PC' }
 )
 
 # ---------------------------------------------------------------------------
@@ -166,7 +208,7 @@ function ConvertFrom-BackupEntry($v) {
     $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
     $old  = if ($null -ne $v.Old) { $v.Old } else { $v.OldDc }
     $target = if ($null -ne $v.Target) { [int]$v.Target } else { $null }
-    [pscustomobject]@{ Sub = $v.Sub; Setting = $v.Setting; Side = $side; Old = [int]$old; Target = $target }
+    [pscustomobject]@{ Key = (Get-PowerKey $v.Sub $v.Setting $side); Sub = $v.Sub; Setting = $v.Setting; Side = $side; Old = [int]$old; Target = $target }
 }
 
 # 'full', 'reduced' or 'off'. HiberFileType: 1 = reduced (fast startup only), 2 = full.
@@ -181,7 +223,8 @@ function Get-HibernateState {
 
 function Save-Backup([string]$Scheme, $Values, $Registry) {
     New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
-    [pscustomobject]@{ Scheme = $Scheme; Values = @($Values); Registry = @($Registry) } |
+    # foreach form: @($emptyGenericList) inside a hashtable literal throws "Argument types do not match".
+    [pscustomobject]@{ Scheme = $Scheme; Values = @(foreach ($x in $Values) { $x }); Registry = @(foreach ($x in $Registry) { $x }) } |
         ConvertTo-Json -Depth 4 | Set-Content -Path $BackupFile -Encoding UTF8
 }
 
@@ -200,40 +243,46 @@ if ($Undo) {
         $scheme = Get-ActiveSchemeGuid
     }
     $failed = 0
+    $keepValues = New-Object System.Collections.Generic.List[object]   # not selected by -Only, or failed
+    $keepRegistry = New-Object System.Collections.Generic.List[object]
     foreach ($raw in @($saved.Values)) {
         if (-not $raw) { continue }
         $v = ConvertFrom-BackupEntry $raw
-        if ($DryRun) { Write-Host "[DryRun] $($v.Sub)/$($v.Setting) $($v.Side) -> $($v.Old)" -ForegroundColor Yellow; continue }
+        if ($Only -and -not (Test-NameMatch $v.Key $Only)) { $keepValues.Add($v); continue }
+        if ($DryRun) { Write-Host "[DryRun] $($v.Key) ($($v.Sub)/$($v.Setting) $($v.Side)) -> $($v.Old)" -ForegroundColor Yellow; continue }
         try {
             Set-PowerIndex $scheme $v.Sub $v.Setting $v.Side $v.Old
-            Write-Host "Restored $($v.Sub)/$($v.Setting) $($v.Side) = $($v.Old)" -ForegroundColor Green
-        } catch { $failed++; Write-Warning $_ }
+            Write-Host "Restored $($v.Key) ($($v.Sub)/$($v.Setting) $($v.Side)) = $($v.Old)" -ForegroundColor Green
+        } catch { $failed++; $keepValues.Add($v); Write-Warning $_ }
     }
     foreach ($r in @($saved.Registry)) {
         if (-not $r) { continue }
+        $rKey = $PowerKeys["$($r.Path)|$($r.Name)"]
+        if ($Only -and -not (Test-NameMatch $rKey $Only)) { $keepRegistry.Add($r); continue }
         if ($DryRun) {
             $what = if ($r.Existed) { "-> $($r.OldValue)" } else { 'remove' }
-            Write-Host "[DryRun] $($r.Path)\$($r.Name) $what" -ForegroundColor Yellow; continue
+            Write-Host "[DryRun] $rKey ($($r.Path)\$($r.Name)) $what" -ForegroundColor Yellow; continue
         }
         try {
             if ($r.Existed) {
                 New-ItemProperty -Path $r.Path -Name $r.Name -Value ([int]$r.OldValue) -PropertyType DWord -Force | Out-Null
-                Write-Host "Restored $($r.Path)\$($r.Name) = $($r.OldValue)" -ForegroundColor Green
-            } else {
-                if (-not (Get-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue)) { continue }
+                Write-Host "Restored $rKey ($($r.Path)\$($r.Name)) = $($r.OldValue)" -ForegroundColor Green
+            } elseif (Get-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue) {
                 Remove-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction Stop
-                Write-Host "Removed $($r.Path)\$($r.Name)" -ForegroundColor Green
+                Write-Host "Removed $rKey ($($r.Path)\$($r.Name))" -ForegroundColor Green
             }
-        } catch { $failed++; Write-Warning "$($r.Path)\$($r.Name): $($_.Exception.Message)" }
+        } catch { $failed++; $keepRegistry.Add($r); Write-Warning "$($r.Path)\$($r.Name): $($_.Exception.Message)" }
     }
     if (-not $DryRun) {
-        powercfg /setactive $scheme
-        if ($failed) {
-            Write-Warning "$failed value(s) were not restored; backup kept at $BackupFile."
+        # Re-activate only if it is the active scheme: a partial undo must not switch the user's plan.
+        if ($scheme -eq (Get-ActiveSchemeGuid)) { powercfg /setactive $scheme }
+        if ($keepValues.Count -or $keepRegistry.Count) {
+            Save-Backup $scheme $keepValues $keepRegistry
         } else {
             Remove-Item $BackupFile -ErrorAction SilentlyContinue
-            Write-Host "`nDone." -ForegroundColor Cyan
         }
+        if ($failed) { Write-Warning "$failed value(s) were not restored; they stay in $BackupFile." }
+        Write-Host "`nDone." -ForegroundColor Cyan
     }
     return
 }
@@ -244,12 +293,6 @@ if ($Undo) {
 $scheme = Get-ActiveSchemeGuid
 if (-not $scheme) { throw 'Could not read the active power scheme.' }
 Write-Host "Active scheme: $scheme" -ForegroundColor Cyan
-
-$hib = Get-HibernateState
-if ($hib -ne 'full') {
-    Write-Warning "Hibernation is '$hib'. Hibernate settings are skipped. To enable it: powercfg /h /type full"
-    $Settings = @($Settings | Where-Object { -not $_.NeedsHibernate })
-}
 
 # Keep the ORIGINAL values from the first run.
 $backup = [ordered]@{}
@@ -274,10 +317,22 @@ if ($KeepTurbo -and $backup.Contains($turboId)) {
     $Settings = @(New-PowerSetting 'SUB_PROCESSOR' 'PERFBOOSTMODE' DC $backup[$turboId].Old 'Turbo Boost on battery: original value restored') + $Settings
 }
 
+$hib = Get-HibernateState
+if ($hib -ne 'full') {
+    Write-Warning "Hibernation is '$hib'. Hibernate settings are skipped. To enable it: powercfg /h /type full"
+    $Settings = @($Settings | Where-Object { -not $_.NeedsHibernate })
+}
+
+foreach ($s in @($Settings) + @($RegSettings)) {
+    if (Test-NameMatch $s.Key $Exclude) { Write-Host "$($s.Key) excluded - kept." -ForegroundColor DarkGray }
+}
+$Settings    = @($Settings    | Where-Object { -not (Test-NameMatch $_.Key $Exclude) })
+$RegSettings = @($RegSettings | Where-Object { -not (Test-NameMatch $_.Key $Exclude) })
+
 $changed = $false
 foreach ($s in $Settings) {
     $id = Get-SettingId $s.Sub $s.Setting $s.Side
-    $label = "$($s.Sub)/$($s.Setting) $($s.Side)"
+    $label = "$($s.Key) ($($s.Sub)/$($s.Setting) $($s.Side))"
     $current = Get-PowerIndex $scheme $s.Sub $s.Setting $s.Side
     if ($null -eq $current) { Write-Warning "$label is not available on this system - skipped."; continue }
     if ($current -eq $s.Value) {
@@ -291,7 +346,7 @@ foreach ($s in $Settings) {
     if ($DryRun) { Write-Host "[DryRun] ${label}: $current -> $($s.Value)  ($($s.Note))" -ForegroundColor Yellow; continue }
 
     if (-not $backup.Contains($id)) {
-        $backup[$id] = [pscustomobject]@{ Sub = $s.Sub; Setting = $s.Setting; Side = $s.Side; Old = $current; Target = $null }
+        $backup[$id] = [pscustomobject]@{ Key = $s.Key; Sub = $s.Sub; Setting = $s.Setting; Side = $s.Side; Old = $current; Target = $null }
     }
     $backup[$id].Target = $s.Value
     Save-Backup $scheme $backup.Values $regBackup.Values
