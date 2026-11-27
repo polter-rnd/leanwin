@@ -90,7 +90,8 @@ $Core = [ordered]@{
     'WerSvc'           = 'Disabled'  # Windows Error Reporting (also off by policy)
     'InventorySvc'     = 'Disabled'  # Inventory and Compatibility Appraisal (telemetry, newer builds)
     'TrkWks'           = 'Manual'    # Distributed Link Tracking Client
-    'PcaSvc'           = 'Manual'    # Program Compatibility Assistant
+    # PcaSvc (Program Compatibility Assistant) is not here: Windows (SYSTEM) sets it back to
+    # Automatic (Delayed) at boot. Policies.ps1 turns the assistant off with AppCompat\DisablePCA.
     # Xbox / gaming
     'XblAuthManager'   = 'Disabled'  # Xbox Live Auth Manager
     'XblGameSave'      = 'Disabled'  # Xbox Live Game Save
