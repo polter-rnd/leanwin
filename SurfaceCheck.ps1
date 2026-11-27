@@ -7,7 +7,6 @@
     Changes nothing. Prints a report and saves it to
     %ProgramData%\SurfaceTweaks\check-<timestamp>.txt:
       - Windows build, Insider or not
-      - battery: design vs full-charge capacity, wear, cycle count
       - power mode (overlay) and the on-battery values the SurfacePro5-Power.ps1 tweaks set
       - sleep: available sleep states, hibernation file type, active power requests,
         wake timers, devices allowed to wake the PC
@@ -29,7 +28,7 @@
     Also create battery, sleep study and energy (60 s) HTML reports on the Desktop.
 
 .PARAMETER StateJson
-    For the GUI: run only the quick sections (system, battery, power mode, hibernation, background apps, tweak state)
+    For the GUI: run only the quick sections (system, power mode, hibernation, background apps, tweak state)
     without console output and write them as JSON to this path.
 
 .EXAMPLE
@@ -125,33 +124,6 @@ if ($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds)) {
 $CheckState.System = [ordered]@{
     Product = [string]$nt.ProductName; Version = [string]$nt.DisplayVersion; Build = "$($nt.CurrentBuild).$($nt.UBR)"
     Model = "$($cs.Manufacturer) $($cs.Model)"; Insider = [bool]($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds))
-}
-
-# ---------------------------------------------------------------------------
-# Battery
-# ---------------------------------------------------------------------------
-Write-Section 'Battery'
-$static = @(Get-CimInstance -Namespace root\wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue)
-$full   = @(Get-CimInstance -Namespace root\wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue)
-$cycle  = @(Get-CimInstance -Namespace root\wmi -ClassName BatteryCycleCount -ErrorAction SilentlyContinue)
-$status = @(Get-CimInstance -Namespace root\wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue)
-if ($static.Count -and $full.Count) {
-    $design = [double]$static[0].DesignedCapacity
-    $fcc    = [double]$full[0].FullChargedCapacity
-    $wear   = if ($design) { [math]::Round(100 * $fcc / $design, 1) } else { 0 }
-    $color  = if ($wear -lt 70) { 'Yellow' } else { 'Gray' }
-    Write-Line ("  Design {0:N1} Wh, full charge {1:N1} Wh -> {2} % of original capacity" -f ($design / 1000), ($fcc / 1000), $wear) $color
-    $CheckState.Battery = [ordered]@{ DesignWh = [math]::Round($design / 1000, 1); FullWh = [math]::Round($fcc / 1000, 1); HealthPercent = $wear }
-    if ($status.Count) { $CheckState.Battery.OnCharger = [bool]$status[0].PowerOnline; $CheckState.Battery.RemainingWh = [math]::Round($status[0].RemainingCapacity / 1000, 1) }
-    if ($cycle.Count -and $cycle[0].CycleCount) { Write-Line "  Cycle count: $($cycle[0].CycleCount)" }
-    if ($status.Count) {
-        $s = $status[0]
-        $src = if ($s.PowerOnline) { 'charger' } else { 'battery' }
-        $rate = if ($s.DischargeRate) { ", discharging at {0:N1} W" -f ($s.DischargeRate / 1000) } else { '' }
-        Write-Line ("  Now: {0:N1} Wh remaining, on {1}{2}" -f ($s.RemainingCapacity / 1000), $src, $rate)
-    }
-} else {
-    Write-Line '  Battery data not available (root\wmi Battery* classes).' 'Yellow'
 }
 
 # ---------------------------------------------------------------------------

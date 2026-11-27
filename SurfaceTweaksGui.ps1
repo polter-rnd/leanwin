@@ -711,10 +711,7 @@ function Import-State {
 
     $sys = $st.System
     $ui.TxtSystem.Text = "$($sys.Product) $($sys.Version), сборка $($sys.Build) · $($sys.Model)" + $(if ($sys.Insider) { ' · Insider' } else { '' })
-    $b = $st.Battery
-    $bt = if ($b) { "Батарея: $($b.HealthPercent) % исходной ёмкости ($($b.FullWh) из $($b.DesignWh) Вт·ч)" } else { 'Батарея: нет данных' }
-    if ($st.PowerMode) { $bt += " · режим питания: на батарее «$($st.PowerMode.Battery)», от сети «$($st.PowerMode.PluggedIn)»" }
-    $ui.TxtBattery.Text = $bt
+    $ui.TxtBattery.Text = if ($st.PowerMode) { "Режим питания: на батарее «$($st.PowerMode.Battery)», от сети «$($st.PowerMode.PluggedIn)»" } else { '' }
     $ui.TxtUpdated.Text = "Состояние обновлено: $((Get-Date).ToString('HH:mm:ss'))$UserWarning"
     Import-Snapshots
     Update-Preview
