@@ -23,7 +23,7 @@
     Also apply the whole optional list (read the notes in $OptionalList first).
 
 .PARAMETER OptionalItem
-    Apply only the named optional items: LetAppsRunInBackground, AUOptions.
+    Apply only the named optional items: LetAppsRunInBackground, AUOptions, DisableFileSyncNGSC.
 
 .PARAMETER AllowBackgroundApps
     Package family names of Store apps that may still run in the background when
@@ -55,7 +55,7 @@
 param(
     [switch]$Undo,
     [switch]$IncludeOptional,
-    [ValidateSet('LetAppsRunInBackground', 'AUOptions')]
+    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC')]
     [string[]]$OptionalItem,
     [string[]]$AllowBackgroundApps,
     [string[]]$Exclude,
@@ -217,6 +217,10 @@ $OptionalList = @(
     # Windows Update finds updates but does not download them until you click "Download and install".
     # Saves background downloads on battery; security updates then wait for you (check every 1-2 weeks).
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'AUOptions' 2 'Windows Update: notify before downloading'
+    # OneDrive stops syncing and disappears from the Explorer navigation pane; the local OneDrive folder
+    # stays. BEFORE applying: in OneDrive settings download all files (Files On-Demand placeholders will
+    # not open without sync) and turn off folder backup (Desktop/Documents would keep pointing into OneDrive).
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 1 'OneDrive: file sync off (download all files and turn off folder backup first)'
 )
 
 # ---------------------------------------------------------------------------
