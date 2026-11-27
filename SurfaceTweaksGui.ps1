@@ -89,6 +89,21 @@ function Get-PowerTarget([string]$Key, $Opt) {
     return $null
 }
 
+# Windows power mode (overlay) is not set by the scripts, only checked: on battery Best power efficiency,
+# plugged in Best performance when MaxPerformanceOnAC is on. Returns a warning or ''.
+function Get-PowerModeHint($PowerMode, [bool]$MaxPerformanceOnAC) {
+    if (-not $PowerMode) { return '' }
+    $msgs = @()
+    if ($PowerMode.Battery -and $PowerMode.Battery -ne 'Best power efficiency') {
+        $msgs += "на батарее сейчас «$($PowerMode.Battery)», нужно «Best power efficiency»"
+    }
+    if ($MaxPerformanceOnAC -and $PowerMode.PluggedIn -and $PowerMode.PluggedIn -ne 'Best performance') {
+        $msgs += "от сети сейчас «$($PowerMode.PluggedIn)», нужно «Best performance»"
+    }
+    if (-not $msgs.Count) { return '' }
+    return 'Режим питания Windows: ' + ($msgs -join '; ') + '. Скрипт его не меняет: Параметры → Система → Питание и батарея → Режим питания.'
+}
+
 # Keys the Power script should keep in the tweaked state, from the options.
 function Get-PowerDesiredKeys($Opt) {
     $keys = New-Object System.Collections.Generic.List[string]
@@ -593,6 +608,9 @@ function Update-Preview {
     if ($script:Loading -or -not $script:State) { return }
     Update-Summaries
     $ctx = Get-PowerContext
+    $modeHint = Get-PowerModeHint $script:State.PowerMode ([bool]$ctx.Opt.MaxPerformanceOnAC)
+    $ui.PwModeHint.Text = $modeHint
+    $ui.PwModeHint.Visibility = $(if ($modeHint) { 'Visible' } else { 'Collapsed' })
     $pd = Get-PowerDiff $ctx.Opt $ctx.Now $ctx.AppliedKeys $ctx.HibernateFull
     $ui.GridPower.ItemsSource = $pd.Rows
     $plan = Get-CurrentPlan $false

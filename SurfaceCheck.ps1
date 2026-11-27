@@ -166,13 +166,17 @@ $overlays = @{
     'ded574b5-45a0-4f42-8737-46345c09c238' = 'Best performance'
 }
 $ps = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -ErrorAction SilentlyContinue
+# -MaxPerformanceOnAC applied = the power backup holds an AC value; then plugged in should be Best performance.
+$maxPerfAc = [bool](@((Read-JsonFile 'power-backup.json').Values | Where-Object { $_ -and $_.Side -eq 'AC' }).Count)
 foreach ($side in 'Dc', 'Ac') {
     $g = [string]$ps."ActiveOverlay${side}PowerScheme"
     if (-not $g) { $g = '00000000-0000-0000-0000-000000000000' }
     $name = if ($overlays.ContainsKey($g)) { $overlays[$g] } else { $g }
     $label = if ($side -eq 'Dc') { 'on battery' } else { 'plugged in' }
-    $color = if ($side -eq 'Dc' -and $name -ne 'Best power efficiency') { 'Yellow' } else { 'Gray' }
-    Write-Line "  Power mode ${label}: $name" $color
+    $want = if ($side -eq 'Dc') { 'Best power efficiency' } elseif ($maxPerfAc) { 'Best performance' } else { $null }
+    $color = if ($want -and $name -ne $want) { 'Yellow' } else { 'Gray' }
+    $hint = if ($want -and $name -ne $want) { " (want: $want; Settings > System > Power & battery > Power mode)" } else { '' }
+    Write-Line "  Power mode ${label}: $name$hint" $color
     if (-not $CheckState.PowerMode) { $CheckState.PowerMode = [ordered]@{} }
     $CheckState.PowerMode[$(if ($side -eq 'Dc') { 'Battery' } else { 'PluggedIn' })] = $name
 }

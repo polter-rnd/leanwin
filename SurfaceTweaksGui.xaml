@@ -190,6 +190,7 @@
           <StackPanel>
             <TextBlock Style="{StaticResource Hint}" Text="Всё, кроме блока «От сети», действует только при работе от батареи. Снятая галочка у уже применённой настройки вернёт её исходное значение."/>
             <TextBlock x:Name="PwHibernateHint" Foreground="#B25E00" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+            <TextBlock x:Name="PwModeHint" Foreground="#B25E00" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
