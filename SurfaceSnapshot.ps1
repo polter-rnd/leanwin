@@ -139,6 +139,27 @@ function Set-StartMode([string]$Name, [string]$ModeName) {
     if ($LASTEXITCODE -ne 0) { throw "sc.exe: $out" }
 }
 
+# Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
+# COM API: Get-ScheduledTask costs about 1.5 s per call on a Surface Pro 5 (a restore checks hundreds).
+$script:TaskService = $null
+try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
+function Get-TaskState([string]$Path, [string]$Name) {
+    if ($script:TaskService) {
+        try {
+            $folderPath = $Path.TrimEnd('\'); if (-not $folderPath) { $folderPath = '\' }
+            switch ($script:TaskService.GetFolder($folderPath).GetTask($Name).State) {
+                1 { return 'Disabled' } 2 { return 'Queued' } 3 { return 'Ready' } 4 { return 'Running' } default { return 'Unknown' }
+            }
+        } catch {
+            # 0x80070002 / 0x80070003: task or folder not found. Anything else (e.g. access denied): ask the cmdlet.
+            if ($_.Exception.HResult -in -2147024894, -2147024893) { return $null }
+        }
+    }
+    $task = Get-ScheduledTask -TaskPath $Path -TaskName $Name -ErrorAction SilentlyContinue
+    if ($task) { return "$($task.State)" }
+    return $null
+}
+
 function Invoke-Step([string]$StepText, [scriptblock]$StepAction) {
     if ($DryRun) { Write-Host "[DryRun] $StepText" -ForegroundColor Yellow; return }
     try {
@@ -386,10 +407,10 @@ function Restore-Snapshot([string]$Dir) {
 
     # Scheduled tasks
     foreach ($row in Import-Csv "$Dir\tasks.csv") {
-        $t = Get-ScheduledTask -TaskPath $row.TaskPath -TaskName $row.TaskName -ErrorAction SilentlyContinue
-        if (-not $t) { continue }
+        $state = Get-TaskState $row.TaskPath $row.TaskName
+        if (-not $state) { continue }
         $wasEnabled = $row.Enabled -eq 'True'
-        $isEnabled = $t.State -ne 'Disabled'
+        $isEnabled = $state -ne 'Disabled'
         if ($wasEnabled -eq $isEnabled) { continue }
         $tp = $row.TaskPath; $tn = $row.TaskName
         if ($wasEnabled) {

@@ -86,7 +86,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 ```
 cd C:\Users\admin\Downloads\SurfaceTweaks
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-Get-ChildItem *.ps1 | Unblock-File
+Get-ChildItem | Unblock-File   # все файлы, включая .cmd и .xaml
 
 Get-ChildItem *.ps1 | ForEach-Object {
     $err = $null
@@ -95,7 +95,11 @@ Get-ChildItem *.ps1 | ForEach-Object {
 }
 ```
 
-Все строки должны заканчиваться на `OK`. Если какая-то покажет ошибку, пришлите её, ничего не запуская.
+Все строки должны заканчиваться на `OK`.
+
+`Unblock-File` снимает с файлов отметку «скачано из интернета». Smart App Control блокирует неизвестные скрипты именно с такой отметкой, поэтому без этого шага он не даст запустить `SurfaceTweaks.cmd`. Если файлы скопированы на планшет заново, повторите `Get-ChildItem | Unblock-File`. Отключать Smart App Control не нужно: включить его обратно можно только переустановкой Windows.
+
+Если `.cmd` всё равно блокируется, запустите GUI прямо из этого окна PowerShell: `.\SurfaceTweaksGui.ps1`. Если какая-то покажет ошибку, пришлите её, ничего не запуская.
 
 ## Порядок запуска
 

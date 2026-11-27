@@ -88,6 +88,27 @@ function Test-NameMatch([string]$Name, [string[]]$Patterns) {
     return $false
 }
 
+# Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
+# COM API: Get-ScheduledTask costs about 1.5 s per call on a Surface Pro 5 (31 tasks = 45+ s).
+$script:TaskService = $null
+try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
+function Get-TaskState([string]$Path, [string]$Name) {
+    if ($script:TaskService) {
+        try {
+            $folderPath = $Path.TrimEnd('\'); if (-not $folderPath) { $folderPath = '\' }
+            switch ($script:TaskService.GetFolder($folderPath).GetTask($Name).State) {
+                1 { return 'Disabled' } 2 { return 'Queued' } 3 { return 'Ready' } 4 { return 'Running' } default { return 'Unknown' }
+            }
+        } catch {
+            # 0x80070002 / 0x80070003: task or folder not found. Anything else (e.g. access denied): ask the cmdlet.
+            if ($_.Exception.HResult -in -2147024894, -2147024893) { return $null }
+        }
+    }
+    $task = Get-ScheduledTask -TaskPath $Path -TaskName $Name -ErrorAction SilentlyContinue
+    if ($task) { return "$($task.State)" }
+    return $null
+}
+
 function Save-Backup($Entries) {
     New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
     ConvertTo-Json -InputObject @(foreach ($x in $Entries) { $x }) | Set-Content -Path $BackupFile -Encoding UTF8
@@ -113,7 +134,7 @@ if ($Undo) {
             Enable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction Stop | Out-Null
             Write-Host "Enabled $full" -ForegroundColor Green
         } catch {
-            if (-not (Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue)) {
+            if (-not (Get-TaskState $t.Path $t.Name)) {
                 Write-Warning "${full}: no longer exists - dropped from the backup."
             } else {
                 $failed++; $remaining.Add($t)
@@ -141,9 +162,9 @@ if (Test-Path $BackupFile) {
 foreach ($t in $Tasks) {
     $full = "$($t.Path)$($t.Name)"
     if (Test-NameMatch $full $Exclude) { Write-Host "$full excluded - kept." -ForegroundColor DarkGray; continue }
-    $task = Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue
-    if (-not $task)                  { Write-Host "$full not present - skipped." -ForegroundColor DarkGray; continue }
-    if ($task.State -eq 'Disabled')  { Write-Host "$full already disabled."; continue }
+    $state = Get-TaskState $t.Path $t.Name
+    if (-not $state)                 { Write-Host "$full not present - skipped." -ForegroundColor DarkGray; continue }
+    if ($state -eq 'Disabled')       { Write-Host "$full already disabled."; continue }
     if ($DryRun)                     { Write-Host "[DryRun] disable $full  ($($t.Note))" -ForegroundColor Yellow; continue }
 
     # Record BEFORE changing; drop the record again if disabling fails.

@@ -662,17 +662,21 @@ function Import-State {
 
 function Import-Snapshots {
     $dir = Join-Path $DataDir 'Snapshots'
-    $rows = foreach ($d in @(Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'services.csv') } | Sort-Object Name -Descending)) {
+    $rows = foreach ($d in @(Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'services.csv') })) {
         $info = $null
         try { $info = Get-Content (Join-Path $d.FullName 'info.json') -Raw | ConvertFrom-Json } catch { }
+        # Date from info.json; folder creation time if it is missing or unreadable.
+        $when = $d.CreationTime
+        if ($info -and $info.Date) { try { $when = [datetime]$info.Date } catch { } }
         [pscustomobject]@{
-            Name = $d.Name
-            Date = $(if ($info) { [string]$info.Date } else { '' })
+            Name  = $d.Name
+            When  = $when
+            Date  = $when.ToString('yyyy-MM-dd HH:mm')
             Label = $(if ($info) { [string]$info.Label } else { '' })
             Build = $(if ($info) { [string]$info.Build } else { '' })
         }
     }
-    $ui.GridSnapshots.ItemsSource = @($rows)
+    $ui.GridSnapshots.ItemsSource = @($rows | Sort-Object When -Descending)   # newest first
 }
 
 function Start-StateRefresh {

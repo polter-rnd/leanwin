@@ -398,6 +398,27 @@ function Get-ScriptHashtable($Parsed, [string]$Var) {
     return ,(New-Object System.Collections.Generic.List[object])
 }
 
+# Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
+# COM API: Get-ScheduledTask costs about 1.5 s per call on a Surface Pro 5 (31 tasks = 45+ s).
+$script:TaskService = $null
+try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
+function Get-TaskState([string]$Path, [string]$Name) {
+    if ($script:TaskService) {
+        try {
+            $folderPath = $Path.TrimEnd('\'); if (-not $folderPath) { $folderPath = '\' }
+            switch ($script:TaskService.GetFolder($folderPath).GetTask($Name).State) {
+                1 { return 'Disabled' } 2 { return 'Queued' } 3 { return 'Ready' } 4 { return 'Running' } default { return 'Unknown' }
+            }
+        } catch {
+            # 0x80070002 / 0x80070003: task or folder not found. Anything else (e.g. access denied): ask the cmdlet.
+            if ($_.Exception.HResult -in -2147024894, -2147024893) { return $null }
+        }
+    }
+    $task = Get-ScheduledTask -TaskPath $Path -TaskName $Name -ErrorAction SilentlyContinue
+    if ($task) { return "$($task.State)" }
+    return $null
+}
+
 function Get-ServiceStartMode([string]$Name) {
     $p = Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$Name" -ErrorAction SilentlyContinue
     if (-not $p -or $null -eq $p.Start) { return $null }
@@ -451,9 +472,8 @@ function Get-TweakState {
         foreach ($ht in $hts) {
             $t = @{}; foreach ($e in (ConvertFrom-HashtableAst $ht $tsk.Tokens)) { $t[$e.Key] = $e.Value }
             $key = "$($t.Path)$($t.Name)"
-            $task = Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name -ErrorAction SilentlyContinue
-            $now = if ($task) { "$($task.State)" } else { $null }
-            $status = if (-not $task) { 'absent' } elseif ($now -eq 'Disabled') { 'OK' } else { 'DIFFERENT' }
+            $now = Get-TaskState $t.Path $t.Name
+            $status = if (-not $now) { 'absent' } elseif ($now -eq 'Disabled') { 'OK' } else { 'DIFFERENT' }
             $rows.Add((New-TweakRow 'Tasks' $key $key $t.Note $false ($inBackup -contains $key) $now 'Disabled' $status))
         }
     }
