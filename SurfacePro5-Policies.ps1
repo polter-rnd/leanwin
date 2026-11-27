@@ -381,7 +381,8 @@ foreach ($p in $plan) {
 
     # Save the original state BEFORE changing anything.
     $dirty = $false
-    if (-not $backup.Entries.Contains($id)) {
+    $isNew = -not $backup.Entries.Contains($id)
+    if ($isNew) {
         $backup.Entries[$id] = [pscustomobject]@{
             Path = $p.Path; Name = $p.Name
             Existed = ($null -ne $current); OldValue = $current
@@ -401,7 +402,13 @@ foreach ($p in $plan) {
         Set-PolicyValue $p.Path $p.Name $p.Value $p.Type
         Write-Host "$($p.Name): $shown -> $target  ($($p.Note))" -ForegroundColor Green
     } catch {
+        if ($isNew) { $backup.Entries.Remove($id); Save-Backup $backup }   # nothing changed: not ours to undo
         Write-Warning "$($p.Path)\$($p.Name): $($_.Exception.Message)"
+        if ($_.Exception.GetBaseException() -is [System.UnauthorizedAccessException]) {
+            # Windows' UserChoice Protection Driver (UCPD) blocks some values for PowerShell even as admin
+            # (e.g. Dsh\AllowNewsAndInterests); only Group Policy may write them.
+            Write-Warning '  Windows blocks scripted writes to this value. Set the same policy in gpedit.msc (see README).'
+        }
     }
 }
 

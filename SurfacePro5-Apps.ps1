@@ -56,7 +56,6 @@ $Core = [ordered]@{
     'Microsoft.XboxIdentityProvider'      = 'Xbox sign-in for games (Store games/Minecraft need it)'
     'Microsoft.GamingServices'            = 'Gaming Services (runs background services when installed)'
     'Microsoft.Edge.GameAssist'           = 'Edge Game Assist'
-    'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire'
 
     # Copilot / promos / feeds
     'Microsoft.Copilot'                   = 'Copilot app'
@@ -66,7 +65,6 @@ $Core = [ordered]@{
     'Microsoft.MicrosoftOfficeHub'        = 'Microsoft 365 (Office hub / M365 Copilot) launcher'
     'Microsoft.Getstarted'                = 'Tips'
     'Microsoft.WindowsFeedbackHub'        = 'Feedback Hub'
-    'Clipchamp.Clipchamp'                 = 'Clipchamp video editor'
     'Microsoft.PowerAutomateDesktop'      = 'Power Automate'
     'MicrosoftCorporationII.MicrosoftFamily' = 'Family Safety'
     'Microsoft.WindowsMaps'               = 'Maps (map service already off)'
@@ -92,6 +90,8 @@ $Optional = [ordered]@{
     'Microsoft.OutlookForWindows'         = 'new Outlook (keep if you use it for mail)'
     'Microsoft.Todos'                     = 'Microsoft To Do'
     'Microsoft.GetHelp'                   = 'Get Help (Windows troubleshooters open in this app)'
+    'Clipchamp.Clipchamp'                 = 'Clipchamp video editor (no background activity, only takes space)'
+    'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire (no background activity, only takes space)'
 }
 
 # ---------------------------------------------------------------------------
@@ -131,8 +131,13 @@ foreach ($name in $plan.Keys) {
         try {
             Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -AllUsers -ErrorAction Stop | Out-Null
         } catch {
-            $ok = $false
-            Write-Warning "${name} (provisioned): $($_.Exception.Message)"
+            # On newer builds Remove-AppxPackage -AllUsers already deprovisions the package, and this
+            # call then fails with "path not found". Only a package that is really still there is an error.
+            $still = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.PackageName -eq $pp.PackageName }
+            if ($still) {
+                $ok = $false
+                Write-Warning "${name} (provisioned): $($_.Exception.Message)"
+            }
         }
     }
     if ($ok) { Write-Host "Removed $name  ($note)" -ForegroundColor Green }

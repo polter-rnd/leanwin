@@ -537,7 +537,13 @@ function Get-TweakState {
     $applied.Apps = $null -ne $log
     $removed = @{}; foreach ($l in @($log)) { if ($l) { $removed[[string]$l.Name] = $l } }
     if ($app) {
-        $installed = @{}; foreach ($p in @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)) { $installed[$p.Name] = $p.PackageFamilyName }
+        # Installed = installed for at least one user. A package left "Staged" after removal (installed for
+        # nobody, cleaned up by Windows later) does not count.
+        $installed = @{}
+        foreach ($p in @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)) {
+            $users = @($p.PackageUserInformation)
+            if (-not $users.Count -or @($users | Where-Object { "$($_.InstallState)" -eq 'Installed' }).Count) { $installed[$p.Name] = $p.PackageFamilyName }
+        }
         $provNames = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object DisplayName)
         foreach ($set in @(@{ Var = 'Core'; Opt = $false }, @{ Var = 'Optional'; Opt = $true })) {
             foreach ($e in (Get-ScriptHashtable $app $set.Var)) {

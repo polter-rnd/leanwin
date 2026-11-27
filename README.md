@@ -37,7 +37,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
 | `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. | `-Undo` |
 | `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
-| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Bing Search, Tips, Feedback Hub, Clipchamp, Solitaire, Teams personal, Mail/Calendar, Maps, Family и старые приложения. С `-IncludeOptional` ещё Weather, Phone Link, new Outlook, To Do, Get Help. | Переустановка из Store |
+| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Bing Search, Tips, Feedback Hub, Teams personal, Mail/Calendar, Maps, Family и старые приложения. С `-IncludeOptional` ещё Weather, Phone Link, new Outlook, To Do, Get Help, Clipchamp, Solitaire. | Переустановка из Store |
 
 ## GUI
 
@@ -236,6 +236,14 @@ Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 - Диспетчер задач → Автозагрузка: отключите всё, чем не пользуетесь сразу после входа.
 - Если `LetAppsRunInBackground` не применён: Приложения → приложение → Дополнительные параметры → Фоновая работа → «Никогда», для каждого ненужного.
 - Store → профиль → Параметры → Обновления приложений: пауза на 5 недель (подстраховка к политике).
+
+### Widgets (через gpedit)
+
+Политику `AllowNewsAndInterests` (отключение Widgets) Windows не даёт записать из PowerShell даже администратору: её блокирует драйвер UCPD (User Choice Protection Driver), поэтому Policies.ps1 выдаёт по ней предупреждение. Задайте её в редакторе групповой политики, ему UCPD не мешает:
+
+- `gpedit.msc` → Конфигурация компьютера → Административные шаблоны → Компоненты Windows → Мини-приложения → «Разрешить мини-приложения»: **Отключено**. Затем `gpupdate /force`.
+
+После этого GUI и SurfaceCheck покажут пункт «на месте». Отменяется он тоже в gpedit («Не задано»). Это единственное исключение из правила «одни и те же политики — только в одном месте».
 
 ### Оформление и поиск
 

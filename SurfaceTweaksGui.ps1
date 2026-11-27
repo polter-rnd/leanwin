@@ -692,7 +692,9 @@ function Start-StateRefresh {
     Set-Status 'Читаю текущее состояние (SurfaceCheck)...'
 }
 
-function Start-Runner($Steps, [string]$Title) {
+# -ChangesState: the run changes tweaks, so the state is re-read afterwards. Previews, checks and
+# snapshot operations only refresh the snapshot list.
+function Start-Runner($Steps, [string]$Title, [switch]$ChangesState) {
     if ($script:Proc -and -not $script:Proc.HasExited) { Set-Status 'Дождитесь окончания текущего запуска.'; return }
     $steps = @($Steps)
     if (-not $steps.Count) { Set-Status 'Нечего выполнять.'; return }
@@ -703,7 +705,7 @@ function Start-Runner($Steps, [string]$Title) {
     [System.IO.File]::WriteAllText($runner, $text, (New-Object System.Text.UTF8Encoding $true))
     $script:Proc = Start-Process powershell.exe -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$runner`"")
     $null = $script:Proc.Handle
-    $script:ProcKind = 'run'
+    $script:ProcKind = if ($ChangesState) { 'run' } else { 'readonly' }
     $script:LastLog = $log
     Save-GuiSettings
     Set-Busy $true
@@ -725,7 +727,7 @@ $Timer.Add_Tick({
     } else {
         $res = switch ($code) { 0 { 'без ошибок' } 2 { 'с предупреждениями — подробности в окне и в логе' } default { "с ошибками (код $code)" } }
         Set-Status "Запуск завершён $res. Лог: $script:LastLog"
-        Start-StateRefresh
+        if ($kind -eq 'run') { Start-StateRefresh } else { Import-Snapshots }
     }
 })
 $Timer.Start()
@@ -795,7 +797,7 @@ $ui.BtnApply.Add_Click({
         $r = [System.Windows.MessageBox]::Show("Будут удалены приложения (скриптом не откатывается):`n`n$($names -join "`n")`n`nПродолжить?", 'SurfaceTweaks', 'YesNo', 'Warning')
         if ($r -ne 'Yes') { return }
     }
-    Start-Runner $plan 'применение'
+    Start-Runner $plan 'применение' -ChangesState
 })
 
 function Get-SelectedSnapshots { @($ui.GridSnapshots.SelectedItems | ForEach-Object Name) }
@@ -823,7 +825,7 @@ $ui.BtnSnapRestore.Add_Click({
         $r = [System.Windows.MessageBox]::Show("Восстановить состояние из снимка $($sel[0])?`nТекущее состояние сначала сохранится в снимок pre-restore-*.", 'SurfaceTweaks', 'YesNo', 'Question')
         if ($r -ne 'Yes') { return }
     }
-    Start-Runner @(New-Step 'Восстановление из снимка' $ScriptFiles.Snapshot $p) 'восстановление снимка'
+    Start-Runner @(New-Step 'Восстановление из снимка' $ScriptFiles.Snapshot $p) 'восстановление снимка' -ChangesState:(-not $p.Contains('DryRun'))
 })
 $ui.BtnSnapRemove.Add_Click({
     $sel = Get-SelectedSnapshots
