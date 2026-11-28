@@ -24,7 +24,8 @@
 
 .PARAMETER OptionalItem
     Apply only the named optional items: LetAppsRunInBackground, AUOptions, DisableFileSyncNGSC,
-    DisableLocation, HideRecommendedSection, HasAccepted (online speech recognition).
+    DisableLocation, HideRecommendedSection, HasAccepted (online speech recognition),
+    KFMBlockOptIn, BrowserSignin.
 
 .PARAMETER AllowBackgroundApps
     Package family names of Store apps that may still run in the background when
@@ -56,7 +57,7 @@
 param(
     [switch]$Undo,
     [switch]$IncludeOptional,
-    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC', 'DisableLocation', 'HideRecommendedSection', 'HasAccepted')]
+    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC', 'DisableLocation', 'HideRecommendedSection', 'HasAccepted', 'KFMBlockOptIn', 'BrowserSignin')]
     [string[]]$OptionalItem,
     [string[]]$AllowBackgroundApps,
     [string[]]$Exclude,
@@ -250,6 +251,11 @@ $OptionalList = @(
     # Online speech recognition off: dictation audio is no longer sent to Microsoft, but voice typing (Win+H)
     # stops working. Voice Access and Live Captions run locally and keep working.
     New-Policy 'HKCU:\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy' 'HasAccepted' 0 'Online speech recognition off (voice typing with Win+H needs it)'
+    # OneDrive never offers (and cannot turn on) folder backup of Desktop/Documents/Pictures.
+    # Folders already backed up stay as they are.
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\OneDrive' 'KFMBlockOptIn' 1 'OneDrive: no folder backup prompts (existing folder backup keeps working)'
+    # Nobody can sign in to Edge: no sign-in/sync prompts, but also no sync of passwords, favorites and history.
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BrowserSignin' 0 'Edge: browser sign-in off (no sign-in prompts, no sync)'
 )
 
 # ---------------------------------------------------------------------------
