@@ -35,7 +35,7 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | `SurfaceSnapshot.ps1` | Снимок состояния: схема питания, службы, задачи, приложения, компоненты, автозагрузка, сеть, ключи реестра, плюс точка восстановления. Режимы Save, List, Compare, Restore, Remove. | Это и есть инструмент отката |
 | `SurfacePro5-Services.ps1` | Отключает телеметрию, карты, Wallet/NFC, родительский контроль, Insider, отчёты об ошибках, службы Xbox. С `-IncludeOptional` ещё переводит в ручной режим SysMain и диспетчер печати и выключает геолокацию. | `-Undo` |
 | `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
-| `SurfacePro5-Policies.ps1` | Около 100 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, поиск без облака и Bing, данные пера, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. С `-OptionalItem DisableFileSyncNGSC` отключает синхронизацию OneDrive. | `-Undo` |
+| `SurfacePro5-Policies.ps1` | Около 120 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, облачный ИИ в Paint и Notepad, поиск без облака и Bing, данные пера, Defender без отправки образцов, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. С `-OptionalItem DisableFileSyncNGSC` отключает синхронизацию OneDrive, с `-OptionalItem DisableLocation` геолокацию, с `-OptionalItem HideRecommendedSection` раздел «Рекомендуем» в Пуске, с `-OptionalItem HasAccepted` онлайн-распознавание речи. | `-Undo` |
 | `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
 | `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Weather, Bing Search, Tips, Feedback Hub, To Do, Teams personal, Mail/Calendar, Maps, Family, Clipchamp, Solitaire, LinkedIn и старые приложения (OneNote for Windows 10, Wallet, Paint 3D и т.п.). С `-IncludeOptional` ещё Phone Link, new Outlook, Get Help, Quick Assist, Sticky Notes, OneDrive Photos и Widgets. Любое другое установленное приложение удаляется по имени через `-Name`. Защищённые (Store, App Installer, Windows Security, кодеки, языковые пакеты, приложение Surface, фреймворки и компоненты Windows) не удаляются никогда. | Переустановка из Store |
 
@@ -224,6 +224,12 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
 Откат: `.\SurfacePro5-Policies.ps1 -Undo -Only '*\OneDrive\DisableFileSyncNGSC'` или снять галочку в GUI.
 
+**Геолокация** политикой (`-OptionalItem DisableLocation` или галочка `DisableLocation`) выключает её для Windows и всех приложений, сильнее, чем опциональная служба `lfsvc` в Services.ps1. Перестают работать автоматический часовой пояс, «Поиск устройства» и местоположение в приложениях. Сенсоры (поворот экрана, автояркость) не затрагиваются.
+
+**«Рекомендуем» в Пуске** (`-OptionalItem HideRecommendedSection`) скрывает весь раздел вместе с недавними файлами. Реклама и советы в нём и так выключены основным списком.
+
+**Онлайн-распознавание речи** (`-OptionalItem HasAccepted`) выключает отправку звука диктовки в Microsoft. Звук уходит только во время диктовки, на батарею это не влияет, зато голосовой ввод по Win+H перестаёт работать. «Голосовой доступ» и живые субтитры работают локально и не затрагиваются.
+
 **Windows Update** «уведомлять перед скачиванием» (`AUOptions=2`) — опциональный пункт Policies.ps1: `-OptionalItem AUOptions` (можно вместе с `LetAppsRunInBackground`) или галочка `AUOptions` на вкладке «Политики» в GUI. Обновления находятся, но качаются только по кнопке «Скачать и установить», поэтому раз в 1–2 недели проверяйте их на зарядке (раздел «Обслуживание»).
 
 Если `AUOptions=2` уже был задан вручную до скриптов, GUI покажет его отмеченным и «на месте». Но скрипт его не менял, поэтому и откатить его не сможет: снятая галочка ничего не изменит. Чтобы пункт полностью управлялся скриптом, один раз удалите значение и примените заново:
@@ -410,7 +416,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 
 ## Нужен ли Win11Debloat
 
-Нет. Скрипты уже делают всё, что Win11Debloat, WinUtil или O&O ShutUp10++ дают для батареи и приватности: телеметрия, Copilot и Recall, Bing в поиске, советы и реклама, Widgets, Edge, Xbox, удаление приложений. Сверх этого у таких утилит в основном оформление: классическое контекстное меню, кнопки панели задач, вид Проводника. Батарее оно ничего не даёт.
+Нет. Скрипты уже делают всё, что Win11Debloat, WinUtil или O&O ShutUp10++ дают для батареи и приватности: телеметрия, Copilot и Recall, облачный ИИ в Paint и Notepad, Bing в поиске, советы и реклама, Widgets, Edge, Xbox, удаление приложений. Из приватности Win11Debloat у нас нет подсказок Store в поиске (он закрывает доступ к базе Store запретом в ACL, это слишком грубо) и выключения функций Copilot+ PC вроде Click to Do: без NPU их на этом Surface нет. Сверх этого у таких утилит в основном оформление: классическое контекстное меню, кнопки панели задач, вид Проводника. Батарее оно ничего не даёт.
 
 Чем мешает запуск поверх:
 
@@ -420,8 +426,10 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 Если оформление всё-таки нужно:
 
 1. `.\SurfaceSnapshot.ps1 -Label before-debloat`
-2. Win11Debloat в режиме Custom, отметить только пункты интерфейса.
+2. Win11Debloat в режиме Custom, отметить только пункты интерфейса. Его GUI сам отмечает пункты, которые уже применены нашими скриптами. **Не снимайте эти галочки**: снятая галочка у применённого пункта означает «откатить», и он вернёт наши значения в обход наших бэкапов.
 3. Не применять ни при каких условиях:
+   - «Disable Modern Standby Networking» (включён по умолчанию): политика выключает сеть во сне и от зарядки и перекрывает `Power.ps1`;
+   - удаление приложений по умолчанию: в списке Journal (заметки пером), Часы, Звукозапись, Sticky Notes и Quick Assist;
    - отключение Modern Standby (S3, `PlatformAoAcOverride`);
    - удаление Edge или WebView2;
    - массовые твики служб (WinUtil «Advanced»);
@@ -440,7 +448,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 | Windows Hello, камера | Вход по лицу, камеры |
 | Wi-Fi, сеть, учёт трафика | Связь, лимитное подключение |
 | Windows Update, Delivery Optimization (только HTTP), WaaSMedic | Обновления безопасности, прошивка и драйверы Surface |
-| Defender, брандмауэр, SmartScreen, защита от мошеннических сайтов в Edge | Защита |
+| Defender (кроме отправки образцов файлов), брандмауэр, SmartScreen, защита от мошеннических сайтов в Edge | Защита. Облачная проверка Defender остаётся, а файлы целиком в Microsoft не уходят (`SubmitSamplesConsent=2`) |
 | Поиск Windows | Поиск файлов (на батарее только по готовому индексу) |
 | Служба диагностики (DPS) и SRUM | Без них battery report и sleep study перестанут показывать данные |
 | Приложение Surface, Store, App Installer (winget), Фото, Камера, Ножницы, Whiteboard/Journal, Paint, Notepad | Настройки пера, установка программ, повседневные инструменты |

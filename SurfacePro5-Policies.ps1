@@ -23,7 +23,8 @@
     Also apply the whole optional list (read the notes in $OptionalList first).
 
 .PARAMETER OptionalItem
-    Apply only the named optional items: LetAppsRunInBackground, AUOptions, DisableFileSyncNGSC.
+    Apply only the named optional items: LetAppsRunInBackground, AUOptions, DisableFileSyncNGSC,
+    DisableLocation, HideRecommendedSection, HasAccepted (online speech recognition).
 
 .PARAMETER AllowBackgroundApps
     Package family names of Store apps that may still run in the background when
@@ -55,7 +56,7 @@
 param(
     [switch]$Undo,
     [switch]$IncludeOptional,
-    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC')]
+    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC', 'DisableLocation', 'HideRecommendedSection', 'HasAccepted')]
     [string[]]$OptionalItem,
     [string[]]$AllowBackgroundApps,
     [string[]]$Exclude,
@@ -85,6 +86,10 @@ $Core = @(
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting' 'Disabled' 1 'Windows Error Reporting off'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1 'Advertising ID off'
     New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\CloudContent' 'DisableTailoredExperiencesWithDiagnosticData' 1 'No tailored experiences'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata' 'PreventDeviceMetadataFromNetwork' 1 'No device info/apps downloaded for new devices (drivers still come from Windows Update)'
+
+    # Defender: cloud protection stays on, files are never uploaded as samples
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet' 'SubmitSamplesConsent' 2 'Defender never sends file samples (cloud lookups stay on; Block at First Sight cannot analyze unknown files)'
 
     # Activity history
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableActivityFeed' 0 'Activity history off'
@@ -154,6 +159,9 @@ $Core = @(
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeEDropEnabled' 0 'Drop (file sharing between devices) off'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'WebWidgetAllowed' 0 'No Edge bar widget'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ShowAcrobatSubscriptionButton' 0 'No Acrobat subscription button'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DefaultBrowserSettingEnabled' 0 'Edge does not ask to become the default browser'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DefaultBrowserSettingsCampaignEnabled' 0 'No default-browser campaigns'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'TabServicesEnabled' 0 'No cloud tab-grouping suggestions'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AllowGamesMenu' 0 'No games menu'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'AllowSurfGame' 0 'No surf game'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'OutlookHubMenuEnabled' 0 'No Outlook menu'
@@ -169,6 +177,8 @@ $Core = @(
     New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 'Windows Copilot off (legacy policy; remove the Copilot app with SurfacePro5-Apps.ps1)'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 'Recall snapshots off (not supported on this hardware anyway)'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'AllowRecallEnablement' 0 'Recall cannot be enabled'
+    New-Policy 'HKLM:\SOFTWARE\Policies\WindowsNotepad' 'DisableAIFeatures' 1 'Notepad: no Copilot/AI rewrite and summarize'
+    New-Policy 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint' 'DisableImageCreator' 1 'Paint: no Image Creator'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCloudSearch' 0 'Search does not query OneDrive/Outlook cloud content'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowSearchToUseLocation' 0 'Search does not use location'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'EnableDynamicContentInWSB' 0 'No search highlights (downloaded doodles/trending content)'
@@ -206,6 +216,16 @@ $Core = @(
     New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'RotatingLockScreenOverlayEnabled' 0 'No tips overlay on the lock screen'
     New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_IrisRecommendations' 0 'No tips/new-app recommendations in Start'
     New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled' 0 'No "finish setting up your device" prompts'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-353698Enabled' 0 'No suggested content in Settings'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SystemSettings\AccountNotifications' 'EnableAccountNotifications' 0 'No account notifications in Settings'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_AccountNotifications' 0 'No account notifications in Start'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSyncProviderNotifications' 0 'No OneDrive/Microsoft 365 ads in File Explorer'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested' 'Enabled' 0 'No "Suggested" notifications (Microsoft service ads)'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.BackupReminder' 'Enabled' 0 'No Windows Backup reminders'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Mobility' 'OptedIn' 0 'No Phone Link suggestions'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableConsumerAccountStateContent' 1 'No Microsoft 365/account ads on Settings Home'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableCopilotPinScreen' 1 'No "pin Copilot" prompt'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer' 'HideRecommendedPersonalizedSites' 1 'No personalized website recommendations in Start'
 )
 
 # ---------------------------------------------------------------------------
@@ -222,6 +242,14 @@ $OptionalList = @(
     # stays. BEFORE applying: in OneDrive settings download all files (Files On-Demand placeholders will
     # not open without sync) and turn off folder backup (Desktop/Documents would keep pointing into OneDrive).
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 1 'OneDrive: file sync off (download all files and turn off folder backup first)'
+    # Location off for Windows and every app (sensors such as rotation and auto-brightness keep working).
+    # Breaks automatic time zone, Find My Device and weather/maps by location.
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation' 1 'Location off (no auto time zone, Find My Device, location in apps)'
+    # Start shows no Recommended section: recent files and new apps disappear from it.
+    New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'HideRecommendedSection' 1 'Start: Recommended section hidden (no recent files there)'
+    # Online speech recognition off: dictation audio is no longer sent to Microsoft, but voice typing (Win+H)
+    # stops working. Voice Access and Live Captions run locally and keep working.
+    New-Policy 'HKCU:\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy' 'HasAccepted' 0 'Online speech recognition off (voice typing with Win+H needs it)'
 )
 
 # ---------------------------------------------------------------------------
