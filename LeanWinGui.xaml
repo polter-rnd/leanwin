@@ -302,23 +302,20 @@
       <!-- Snapshots -->
       <TabItem Header="Снимки">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Снимок: схема питания, службы, задачи, приложения, автозагрузка, ключи реестра и точка восстановления. Для сравнения выберите два снимка или один (сравнение с текущим состоянием); несколько — с Ctrl или Shift."/>
-          <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10" Margin="0,10,0,0">
-            <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="Метка:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBox x:Name="SnapLabel" Width="220" Margin="0,0,8,0"/>
-                <Button x:Name="BtnSnapSave" Content="Сделать снимок"/>
-                <Button x:Name="BtnSnapReload" Content="Обновить список" Margin="0"/>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal">
-                <Button x:Name="BtnSnapCompare" Content="Сравнить"/>
-                <Button x:Name="BtnSnapRestore" Content="Восстановить"/>
-                <CheckBox x:Name="SnapDryRun" Content="только показать (DryRun)" IsChecked="True" Margin="0,0,16,0"/>
-                <Button x:Name="BtnSnapRemove" Content="Удалить выбранные" Margin="0"/>
-              </StackPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+              <TextBlock Text="Метка:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBox x:Name="SnapLabel" Width="160" Margin="0,0,8,0"/>
+              <Button x:Name="BtnSnapSave" Content="Сделать снимок" Margin="0"/>
             </StackPanel>
-          </Border>
+            <Button x:Name="BtnSnapRemove" DockPanel.Dock="Right" Content="Удалить выбранные" Margin="0"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Button x:Name="BtnSnapCompare" Content="Сравнить"/>
+              <Button x:Name="BtnSnapRestore" Content="Восстановить"/>
+              <CheckBox x:Name="SnapDryRun" Content="только показать (DryRun)" IsChecked="True" Margin="0"/>
+            </StackPanel>
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Снимок: схема питания, службы, задачи, приложения, автозагрузка, ключи реестра и точка восстановления. Для сравнения выберите два снимка или один (сравнение с текущим состоянием); несколько — с Ctrl или Shift."/>
           <DataGrid x:Name="GridSnapshots" SelectionMode="Extended">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Снимок" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource Cell}"/>

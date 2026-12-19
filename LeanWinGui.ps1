@@ -858,7 +858,6 @@ $ui.BtnApply.Add_Click({
 
 function Get-SelectedSnapshots { @($ui.GridSnapshots.SelectedItems | ForEach-Object Name) }
 
-$ui.BtnSnapReload.Add_Click({ Import-Snapshots })
 $ui.BtnSnapSave.Add_Click({
     $p = [ordered]@{}; if ($ui.SnapLabel.Text.Trim()) { $p.Label = $ui.SnapLabel.Text.Trim() }
     Start-Runner @(New-Step 'Снимок' $ScriptFiles.Snapshot $p) 'снимок'
