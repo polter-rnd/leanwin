@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SurfaceTweaks GUI layout. Loaded by SurfaceTweaksGui.ps1; element names (x:Name) are used from the script. -->
+<!-- LeanWin GUI layout. Loaded by LeanWinGui.ps1; element names (x:Name) are used from the script. -->
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SurfaceTweaks" Width="1240" Height="900" MinWidth="900" MinHeight="640"
+        Title="LeanWin" Width="1240" Height="900" MinWidth="900" MinHeight="640"
         WindowStartupLocation="CenterScreen" FontSize="15" Background="#F6F6F6">
   <Window.Resources>
     <Style TargetType="Button">
@@ -226,7 +226,7 @@
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock FontWeight="SemiBold" Text="Опции" Margin="0,0,0,4"/>
-                <CheckBox x:Name="PwLidHibernate" Content="Закрытие Type Cover на батарее: гибернация"/>
+                <CheckBox x:Name="PwLidHibernate" Content="Закрытие крышки на батарее: гибернация"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Ноль расхода в закрытом состоянии, выход 10–15 секунд."/>
                 <CheckBox x:Name="PwNetStandby" Content="Сеть во сне выключена (Disconnected Standby)"/>
                 <TextBlock Style="{StaticResource Hint}" Text="Почта и мессенджеры не синхронизируются во сне, но Wi-Fi не мешает глубокому сну."/>
@@ -313,7 +313,7 @@
       <!-- Check -->
       <TabItem Header="Проверка">
         <StackPanel>
-          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт SurfaceCheck в консоли: батарея, питание, что мешает сну, гипервизор, автозагрузка, драйверы, состояние твиков и топ процессов по CPU. Отчёт сохраняется в C:\ProgramData\SurfaceTweaks\check-*.txt."/>
+          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт LeanWinCheck в консоли: батарея, питание, что мешает сну, гипервизор, автозагрузка, драйверы, состояние твиков и топ процессов по CPU. Отчёт сохраняется в C:\ProgramData\LeanWin\check-*.txt."/>
           <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
             <TextBlock Text="Замер CPU, секунд:" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBox x:Name="CheckCpu" Width="60" Text="30" Margin="0,0,16,0"/>

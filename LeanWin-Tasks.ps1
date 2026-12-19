@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Disables telemetry/data-collection scheduled tasks on Surface Pro 5 (Windows 11), with rollback.
+    Disables telemetry/data-collection scheduled tasks on Windows 11, with rollback.
 
 .DESCRIPTION
     Disables tasks that collect compatibility, CEIP, device census, disk and feedback data,
@@ -9,7 +9,7 @@
     already off, and the Microsoft Store automatic update scan.
     Pen/touch/input, Windows Update, Defender, defrag (SSD TRIM) and licensing tasks are not touched. Tasks that do not exist
     on this build are skipped. Only tasks that were enabled and got disabled by this
-    script are recorded in %ProgramData%\SurfaceTweaks\tasks-backup.json, and -Undo
+    script are recorded in %ProgramData%\LeanWin\tasks-backup.json, and -Undo
     re-enables exactly those.
 
     Note: Microsoft Compatibility Appraiser also checks whether the PC can get the next
@@ -31,11 +31,11 @@
     the rest stay in the backup.
 
 .EXAMPLE
-    .\SurfacePro5-Tasks.ps1 -DryRun
-    .\SurfacePro5-Tasks.ps1
-    .\SurfacePro5-Tasks.ps1 -Exclude '*Appraiser*'
-    .\SurfacePro5-Tasks.ps1 -Undo
-    .\SurfacePro5-Tasks.ps1 -Undo -Only '*Appraiser*'
+    .\LeanWin-Tasks.ps1 -DryRun
+    .\LeanWin-Tasks.ps1
+    .\LeanWin-Tasks.ps1 -Exclude '*Appraiser*'
+    .\LeanWin-Tasks.ps1 -Undo
+    .\LeanWin-Tasks.ps1 -Undo -Only '*Appraiser*'
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +46,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
+$BackupDir  = Join-Path $env:ProgramData 'LeanWin'
 $BackupFile = Join-Path $BackupDir 'tasks-backup.json'
 
 $Tasks = @(
@@ -89,7 +89,7 @@ function Test-NameMatch([string]$Name, [string[]]$Patterns) {
 }
 
 # Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
-# COM API: Get-ScheduledTask costs about 1.5 s per call on a Surface Pro 5 (31 tasks = 45+ s).
+# COM API: Get-ScheduledTask costs about 1.5 s per call on slow hardware (31 tasks = 45+ s).
 $script:TaskService = $null
 try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
 function Get-TaskState([string]$Path, [string]$Name) {
@@ -181,5 +181,5 @@ foreach ($t in $Tasks) {
 
 if (-not $DryRun -and $backup.Count) {
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
-    Write-Host 'Roll back with: .\SurfacePro5-Tasks.ps1 -Undo' -ForegroundColor Cyan
+    Write-Host 'Roll back with: .\LeanWin-Tasks.ps1 -Undo' -ForegroundColor Cyan
 }

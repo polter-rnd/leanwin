@@ -2,15 +2,17 @@
 
 [Скрипты](#files) [GUI](#gui) [Подготовка](#prep) [Порядок запуска](#run) [Руками в Параметрах](#manual) [Сон и экран](#sleep) [Чего ждать](#expect) [Проверка результата](#verify) [Откат](#rollback) [Обслуживание](#routine) [Нужен ли Win11Debloat](#debloat) [Что не трогаем](#kept)
 
-# Surface Pro 5: автономность
+# LeanWin: автономность Windows 11
 
-Пошаговый мануал по набору PowerShell-скриптов: убрать телеметрию, Xbox, Copilot, рекламу и лишнюю фоновую работу, ограничить энергопотребление на батарее и при этом сохранить всё, что нужно планшету: перо, сенсор, поворот экрана, Bluetooth, Windows Hello, камеру, обновления и защиту.
+Пошаговый мануал по набору PowerShell-скриптов: убрать телеметрию, Xbox, Copilot, рекламу и лишнюю фоновую работу, ограничить энергопотребление на батарее и при этом сохранить всё, что нужно ноутбуку или планшету: перо, сенсор, поворот экрана, Bluetooth, Windows Hello, камеру, обновления и защиту.
 
-Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvell AVASTAR Wi-Fi
+Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 проверено на Surface Pro 5 (i7-7660U · 16 ГБ · Marvell AVASTAR Wi-Fi)
+
+Скрипты не привязаны к модели и работают на любом устройстве с Windows 11. `LeanWin-Power.ps1` меняет в основном значения для работы от батареи, поэтому на настольном ПК почти ничего не делает. Параметр графики Intel на других видеокартах пропускается с предупреждением.
 
 ## Скрипты
 
-У каждого скрипта, который что-то меняет, есть `-DryRun` (показать изменения, ничего не меняя). У всех, кроме удаления приложений, есть `-Undo`. Резервные копии лежат в `C:\ProgramData\SurfaceTweaks\` и записываются до каждого изменения, так что даже прерванный запуск можно откатить.
+У каждого скрипта, который что-то меняет, есть `-DryRun` (показать изменения, ничего не меняя). У всех, кроме удаления приложений, есть `-Undo`. Резервные копии лежат в `C:\ProgramData\LeanWin\` и записываются до каждого изменения, так что даже прерванный запуск можно откатить.
 
 Отдельные пункты можно не трогать или откатить по одному:
 
@@ -30,25 +32,25 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 
 | Файл | Что делает | Откат |
 | --- | --- | --- |
-| `SurfaceTweaks.cmd`, `SurfaceTweaksGui.ps1`, `SurfaceTweaksGui.xaml` | Графический интерфейс поверх всех скриптов (раздел [GUI](#gui)). Сам ничего не меняет: собирает команды скриптов и запускает их в видимом окне PowerShell с логом. | Через сами скрипты |
-| `SurfaceCheck.ps1` | Только чтение, ничего не меняет. Отчёт: режим питания и значения на батарее, что мешает сну, гипервизор и VBS, автозагрузка и сторонние службы, версии прошивки и драйверов, какие скрипты применены, топ процессов по CPU. Раздел «Tweak state» сверяет каждую службу, задачу, политику, значение питания и приложение из списков самих скриптов с текущим состоянием и показывает, что слетело. Скрипты должны лежать в той же папке. С `-Reports` ещё battery (ёмкость и износ батареи), sleep study и energy в HTML на рабочий стол. | Не нужен |
-| `SurfaceSnapshot.ps1` | Снимок состояния: схема питания, службы, задачи, приложения, компоненты, автозагрузка, сеть, ключи реестра, плюс точка восстановления. Режимы Save, List, Compare, Restore, Remove. | Это и есть инструмент отката |
-| `SurfacePro5-Services.ps1` | Отключает телеметрию, карты, Wallet/NFC, родительский контроль, Insider, отчёты об ошибках, службы Xbox. С `-IncludeOptional` ещё переводит в ручной режим SysMain и диспетчер печати и выключает геолокацию. | `-Undo` |
-| `SurfacePro5-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
-| `SurfacePro5-Policies.ps1` | Около 120 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, облачный ИИ в Paint и Notepad, поиск без облака и Bing, данные пера, Defender без отправки образцов, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. С `-OptionalItem DisableFileSyncNGSC` отключает синхронизацию OneDrive, с `-OptionalItem DisableLocation` геолокацию, с `-OptionalItem HideRecommendedSection` раздел «Рекомендуем» в Пуске, с `-OptionalItem HasAccepted` онлайн-распознавание речи, с `-OptionalItem KFMBlockOptIn` предложения OneDrive сделать резервную копию папок, с `-OptionalItem BrowserSignin` вход в Edge. | `-Undo` |
-| `SurfacePro5-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие Type Cover сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
-| `SurfacePro5-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Weather, Bing Search, Tips, Feedback Hub, To Do, Teams personal, Mail/Calendar, Maps, Family, Clipchamp, Solitaire, LinkedIn и старые приложения (OneNote for Windows 10, Wallet, Paint 3D и т.п.). С `-IncludeOptional` ещё Phone Link, new Outlook, Get Help, Quick Assist, Sticky Notes, OneDrive Photos и Widgets. Любое другое установленное приложение удаляется по имени через `-Name`. Защищённые (Store, App Installer, Windows Security, кодеки, языковые пакеты, приложение Surface, фреймворки и компоненты Windows) не удаляются никогда. | Переустановка из Store |
+| `LeanWin.cmd`, `LeanWinGui.ps1`, `LeanWinGui.xaml` | Графический интерфейс поверх всех скриптов (раздел [GUI](#gui)). Сам ничего не меняет: собирает команды скриптов и запускает их в видимом окне PowerShell с логом. | Через сами скрипты |
+| `LeanWinCheck.ps1` | Только чтение, ничего не меняет. Отчёт: режим питания и значения на батарее, что мешает сну, гипервизор и VBS, автозагрузка и сторонние службы, версии прошивки и драйверов, какие скрипты применены, топ процессов по CPU. Раздел «Tweak state» сверяет каждую службу, задачу, политику, значение питания и приложение из списков самих скриптов с текущим состоянием и показывает, что слетело. Скрипты должны лежать в той же папке. С `-Reports` ещё battery (ёмкость и износ батареи), sleep study и energy в HTML на рабочий стол. | Не нужен |
+| `LeanWinSnapshot.ps1` | Снимок состояния: схема питания, службы, задачи, приложения, компоненты, автозагрузка, сеть, ключи реестра, плюс точка восстановления. Режимы Save, List, Compare, Restore, Remove. | Это и есть инструмент отката |
+| `LeanWin-Services.ps1` | Отключает телеметрию, карты, родительский контроль, Insider, отчёты об ошибках, службы Xbox. С `-IncludeOptional` ещё переводит в ручной режим SysMain и диспетчер печати, выключает геолокацию и Wallet/NFC-платежи (не включайте, если платите касанием NFC с этого устройства). | `-Undo` |
+| `LeanWin-Tasks.ps1` | Отключает 31 плановую задачу: Appraiser, CEIP, перепись устройства, Feedback, Maps, отчёты об ошибках, автосканирование Store, сохранения Xbox, телеметрию Office. | `-Undo` |
+| `LeanWin-Policies.ps1` | Около 120 политик и пользовательских настроек: телеметрия, Widgets, Copilot и Recall, облачный ИИ в Paint и Notepad, поиск без облака и Bing, данные пера, Defender без отправки образцов, Game DVR, Delivery Optimization, Store, индексатор, советы и реклама, Edge (Copilot/ИИ, телеметрия, промо, фон, режим эффективности). С `-OptionalItem LetAppsRunInBackground` ещё запрещает фон Store-приложениям, а `-AllowBackgroundApps` задаёт исключения. С `-OptionalItem AUOptions` Windows Update уведомляет перед скачиванием, а не качает сам. С `-OptionalItem DisableFileSyncNGSC` отключает синхронизацию OneDrive, с `-OptionalItem DisableLocation` геолокацию, с `-OptionalItem HideRecommendedSection` раздел «Рекомендуем» в Пуске, с `-OptionalItem HasAccepted` онлайн-распознавание речи, с `-OptionalItem KFMBlockOptIn` предложения OneDrive сделать резервную копию папок, с `-OptionalItem BrowserSignin` вход в Edge. | `-Undo` |
+| `LeanWin-Power.ps1` | Только значения для работы от батареи: без Turbo Boost, Energy Saver с 40 %, ASPM, USB selective suspend, экономия Wi-Fi, графика Intel «Maximum Battery Life», без таймеров пробуждения и пробуждения ради обслуживания, гибернация через 60 минут сна. С `-KeepTurbo` Turbo остаётся, а вместо него ставится предпочтение экономии процессора (EPP 75, меняется через `-Epp`). С `-HibernateOnLid` закрытие крышки сразу гибернирует, с `-DisconnectedStandby` во сне выключается сеть. С `-MaxPerformanceOnAC` от сети: графика Intel на максимуме и агрессивный Turbo. | `-Undo` |
+| `LeanWin-Apps.ps1` | Удаляет у всех пользователей и из образа: Xbox и Game Bar, Gaming Services, Copilot, Cortana, News, Weather, Bing Search, Tips, Feedback Hub, To Do, Teams personal, Mail/Calendar, Maps, Family, Clipchamp, Solitaire, LinkedIn и старые приложения (OneNote for Windows 10, Wallet, Paint 3D и т.п.). С `-IncludeOptional` ещё Phone Link, new Outlook, Get Help, Quick Assist, Sticky Notes, OneDrive Photos и Widgets. Любое другое установленное приложение удаляется по имени через `-Name`. Защищённые (Store, App Installer, Windows Security, кодеки, языковые пакеты, приложение Surface, фреймворки и компоненты Windows) не удаляются никогда. | Переустановка из Store |
 
 ## GUI
 
-Всё то же самое можно делать без консоли: дважды коснитесь `SurfaceTweaks.cmd`, подтвердите запрос администратора. Файлы GUI должны лежать в той же папке, что и скрипты. Консольные команды из остальных разделов работают как раньше.
+Всё то же самое можно делать без консоли: дважды коснитесь `LeanWin.cmd`, подтвердите запрос администратора. Файлы GUI должны лежать в той же папке, что и скрипты. Консольные команды из остальных разделов работают как раньше.
 
 **Как он работает.**
 
-1. При запуске и после каждого применения GUI скрыто запускает `SurfaceCheck.ps1 -StateJson` и показывает текущее состояние каждого пункта.
+1. При запуске и после каждого применения GUI скрыто запускает `LeanWinCheck.ps1 -StateJson` и показывает текущее состояние каждого пункта.
 2. Из галочек и опций он собирает обычные команды скриптов. Они видны внизу окна ещё до запуска.
-3. «Применить» и «Предпросмотр (DryRun)» записывают эти команды в файл `C:\ProgramData\SurfaceTweaks\runs\run-<время>.ps1` и запускают его в отдельном окне PowerShell. Там видно каждую команду и её вывод, в конце итог: шаги, ошибки, предупреждения.
-4. Всё пишется в `C:\ProgramData\SurfaceTweaks\logs\run-<время>.log`.
+3. «Применить» и «Предпросмотр (DryRun)» записывают эти команды в файл `C:\ProgramData\LeanWin\runs\run-<время>.ps1` и запускают его в отдельном окне PowerShell. Там видно каждую команду и её вывод, в конце итог: шаги, ошибки, предупреждения.
+4. Всё пишется в `C:\ProgramData\LeanWin\logs\run-<время>.log`.
 
 Файл `run-*.ps1` — ровно то, что сделал GUI, его можно открыть и повторить руками.
 
@@ -68,24 +70,24 @@ Windows 11 Pro 26H2 (26300) Windows PowerShell 5.1 i7-7660U · 16 ГБ · Marvel
 | Службы, Задачи, Политики, Приложения | Каждый пункт из списков скриптов: описание, «сейчас», «нужно», статус. Опциональные помечены «опц.» и по умолчанию сняты. |
 | Приложения | «Показать все установленные» добавляет остальные приложения: они помечены «доп.», всегда начинают без галочки и удаляются отдельным шагом через `-Name`. Серые строки защищены, их отметить нельзя. |
 | Политики | Внизу список Store-приложений, которым разрешён фон при запрете `LetAppsRunInBackground`. По умолчанию пуст. |
-| Питание | Все ключи Power.ps1: значения Energy Saver, гибернации и EPP, выбор Turbo, опции (Type Cover → гибернация, сеть во сне, максимум от сети) и таблица текущих значений. |
+| Питание | Все ключи Power.ps1: значения Energy Saver, гибернации и EPP, выбор Turbo, опции (крышка → гибернация, сеть во сне, максимум от сети) и таблица текущих значений. |
 | Снимки | Сделать, сравнить (два снимка или снимок с текущим состоянием), восстановить (по умолчанию только DryRun), удалить. |
-| Проверка | Полный отчёт SurfaceCheck в консоли, с замером CPU и HTML-отчётами по желанию. |
+| Проверка | Полный отчёт LeanWinCheck в консоли, с замером CPU и HTML-отчётами по желанию. |
 
 «Снимок перед применением» (по умолчанию включён) делает снимок `gui-before-apply` перед любыми изменениями. Перед удалением приложений GUI спросит подтверждение.
 
-Галочки и опции запоминаются в `C:\ProgramData\SurfaceTweaks\gui-settings.json`. После крупного обновления Windows откройте GUI: слетевшее будет жёлтым, и одно «Применить» вернёт всё как было.
+Галочки и опции запоминаются в `C:\ProgramData\LeanWin\gui-settings.json`. После крупного обновления Windows откройте GUI: слетевшее будет жёлтым, и одно «Применить» вернёт всё как было.
 
 ## Подготовка
 
 - Подключите зарядку. Если Windows Update сейчас что-то скачивает или ставит, дождитесь окончания.
-- Положите все файлы в одну папку, например `C:\Users\admin\Downloads\SurfaceTweaks`: семь скриптов `.ps1`, а для GUI ещё `SurfaceTweaksGui.ps1`, `SurfaceTweaksGui.xaml` и `SurfaceTweaks.cmd`.
+- Положите все файлы в одну папку, например `C:\Users\admin\Downloads\LeanWin`: семь скриптов `.ps1`, а для GUI ещё `LeanWinGui.ps1`, `LeanWinGui.xaml` и `LeanWin.cmd`.
 - Откройте Windows PowerShell **от администратора** из своей учётной записи. Скрипты пишут часть настроек в HKCU, то есть в профиль того, кто их запускает.
 
 Разрешите запуск скриптов в текущем окне, разблокируйте скачанные файлы и проверьте синтаксис:
 
 ```
-cd C:\Users\admin\Downloads\SurfaceTweaks
+cd C:\Users\admin\Downloads\LeanWin
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 Get-ChildItem | Unblock-File   # все файлы, включая .cmd и .xaml
 
@@ -98,9 +100,9 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
 Все строки должны заканчиваться на `OK`.
 
-`Unblock-File` снимает с файлов отметку «скачано из интернета». Smart App Control блокирует неизвестные скрипты именно с такой отметкой, поэтому без этого шага он не даст запустить `SurfaceTweaks.cmd`. Если файлы скопированы на планшет заново, повторите `Get-ChildItem | Unblock-File`. Отключать Smart App Control не нужно: включить его обратно можно только переустановкой Windows.
+`Unblock-File` снимает с файлов отметку «скачано из интернета». Smart App Control блокирует неизвестные скрипты именно с такой отметкой, поэтому без этого шага он не даст запустить `LeanWin.cmd`. Если файлы скопированы на устройство заново, повторите `Get-ChildItem | Unblock-File`. Отключать Smart App Control не нужно: включить его обратно можно только переустановкой Windows.
 
-Если `.cmd` всё равно блокируется, запустите GUI прямо из этого окна PowerShell: `.\SurfaceTweaksGui.ps1`. Если какая-то покажет ошибку, пришлите её, ничего не запуская.
+Если `.cmd` всё равно блокируется, запустите GUI прямо из этого окна PowerShell: `.\LeanWinGui.ps1`. Если какая-то покажет ошибку, пришлите её, ничего не запуская.
 
 ## Порядок запуска
 
@@ -109,32 +111,32 @@ Get-ChildItem *.ps1 | ForEach-Object {
 1. ### Проверка и базовый снимок
 
    ```
-   .\SurfaceCheck.ps1
-   .\SurfaceSnapshot.ps1 -Label baseline
+   .\LeanWinCheck.ps1
+   .\LeanWinSnapshot.ps1 -Label baseline
    ```
 
-   Отчёт SurfaceCheck сохраняется в `C:\ProgramData\SurfaceTweaks\check-*.txt`, после всех шагов будет с чем сравнить. В снимке должна появиться строка «restore point created». Если её нет, включите защиту системы для диска C: (Панель управления → Система → Защита системы) и повторите. Это единственная точка восстановления: остальные скрипты её не создают.
+   Отчёт LeanWinCheck сохраняется в `C:\ProgramData\LeanWin\check-*.txt`, после всех шагов будет с чем сравнить. В снимке должна появиться строка «restore point created». Если её нет, включите защиту системы для диска C: (Панель управления → Система → Защита системы) и повторите. Это единственная точка восстановления: остальные скрипты её не создают.
 2. ### Службы
 
    ```
-   .\SurfacePro5-Services.ps1 -DryRun
-   .\SurfacePro5-Services.ps1
+   .\LeanWin-Services.ps1 -DryRun
+   .\LeanWin-Services.ps1
    ```
 
    Если не печатаете и не пользуетесь автоопределением часового пояса, можно добавить `-IncludeOptional`. Если скрипт уже запускался раньше, повторный запуск просто доделает новые службы, а исходные значения в бэкапе останутся первыми.
 3. ### Плановые задачи
 
    ```
-   .\SurfacePro5-Tasks.ps1 -DryRun
-   .\SurfacePro5-Tasks.ps1
+   .\LeanWin-Tasks.ps1 -DryRun
+   .\LeanWin-Tasks.ps1
    ```
 
    Строки «not present – skipped» — это нормально: в 26H2 части задач уже нет. «Access denied» на отдельной задаче тоже не страшно, остальные отключатся.
 4. ### Политики
 
    ```
-   .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground -DryRun
-   .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground
+   .\LeanWin-Policies.ps1 -OptionalItem LetAppsRunInBackground -DryRun
+   .\LeanWin-Policies.ps1 -OptionalItem LetAppsRunInBackground
    ```
 
    Без `-OptionalItem` Store-приложения продолжат работать в фоне. Нужен этот ключ или нет, решает одно: важны ли вам уведомления Phone Link, WhatsApp, Teams и подобных, пока они закрыты.
@@ -143,15 +145,15 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
    ```
    Get-AppxPackage *WhatsApp* | ForEach-Object PackageFamilyName
-   .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground -AllowBackgroundApps 5319275A.WhatsAppDesktop_cv1g1gvanyjgm
+   .\LeanWin-Policies.ps1 -OptionalItem LetAppsRunInBackground -AllowBackgroundApps 5319275A.WhatsAppDesktop_cv1g1gvanyjgm
    ```
 
    Повторный запуск с другим списком заменяет его, исходное состояние в бэкапе остаётся первым.
 5. ### Питание на батарее
 
    ```
-   .\SurfacePro5-Power.ps1 -DryRun
-   .\SurfacePro5-Power.ps1
+   .\LeanWin-Power.ps1 -DryRun
+   .\LeanWin-Power.ps1
    ```
 
    Если скрипт предупредит, что гибернация выключена или «reduced», включите её и повторите запуск: `powercfg /h /type full`. Без этого «гибернация через 60 минут» не работает. Строка «not available - skipped» у графики Intel значит, что драйвер не даёт этот параметр, это нормально.
@@ -159,20 +161,20 @@ Get-ChildItem *.ps1 | ForEach-Object {
    Сеть во сне сначала не трогайте. После теста в режиме «в самолёте» (раздел «Проверка») добавьте её, если тест покажет, что виноват Wi-Fi:
 
    ```
-   .\SurfacePro5-Power.ps1 -DisconnectedStandby
+   .\LeanWin-Power.ps1 -DisconnectedStandby
    ```
 
-   Если планшет часто лежит закрытым часами, а сон всё ещё тратит заряд, закрытие Type Cover можно перевести в гибернацию (только на батарее; выход занимает 10–15 секунд вместо мгновенного):
+   Если устройство часто лежит закрытым часами, а сон всё ещё тратит заряд, закрытие крышки можно перевести в гибернацию (только на батарее; выход занимает 10–15 секунд вместо мгновенного):
 
    ```
-   .\SurfacePro5-Power.ps1 -HibernateOnLid
+   .\LeanWin-Power.ps1 -HibernateOnLid
    ```
 
-   Если без Turbo на батарее планшет кажется медленным (открытие программ, тяжёлые страницы), есть мягкий вариант: Turbo остаётся, но процессор позже поднимает частоту и раньше её сбрасывает. Экономия меньше, чем без Turbo, зато короткие всплески нагрузки идут на полной скорости:
+   Если без Turbo на батарее устройство кажется медленным (открытие программ, тяжёлые страницы), есть мягкий вариант: Turbo остаётся, но процессор позже поднимает частоту и раньше её сбрасывает. Экономия меньше, чем без Turbo, зато короткие всплески нагрузки идут на полной скорости:
 
    ```
-   .\SurfacePro5-Power.ps1 -KeepTurbo            # EPP 75
-   .\SurfacePro5-Power.ps1 -KeepTurbo -Epp 85    # экономнее; 0 = максимум скорости, 100 = максимум экономии
+   .\LeanWin-Power.ps1 -KeepTurbo            # EPP 75
+   .\LeanWin-Power.ps1 -KeepTurbo -Epp 85    # экономнее; 0 = максимум скорости, 100 = максимум экономии
    ```
 
    Если Turbo уже был выключен прошлым запуском, `-KeepTurbo` вернёт исходное значение из бэкапа. Чтобы снова выключить Turbo, запустите скрипт без `-KeepTurbo`. Режим питания Windows («Лучшая энергоэффективность») может перекрывать EPP: проверьте под нагрузкой в Диспетчере задач, что частота поднимается выше 2,5 ГГц, но не держится там постоянно.
@@ -180,7 +182,7 @@ Get-ChildItem *.ps1 | ForEach-Object {
    Без ключей от сети ничего не меняется. Если от сети нужен максимум (игры, сборка кода):
 
    ```
-   .\SurfacePro5-Power.ps1 -MaxPerformanceOnAC
+   .\LeanWin-Power.ps1 -MaxPerformanceOnAC
    ```
 
    Он ставит от сети графику Intel на «Maximum Performance» и Turbo на «Aggressive». Значения на батарее не трогаются. Дополнительно выберите в Параметрах → Система → Питание и батарея → Режим питания для «При подключении к сети»: «Максимальная производительность». Скриптом режим надёжно не задать, а влияет он сильнее всего.
@@ -189,8 +191,8 @@ Get-ChildItem *.ps1 | ForEach-Object {
 6. ### Приложения
 
    ```
-   .\SurfacePro5-Apps.ps1 -DryRun
-   .\SurfacePro5-Apps.ps1
+   .\LeanWin-Apps.ps1 -DryRun
+   .\LeanWin-Apps.ps1
    ```
 
    Внимательно прочитайте список из `-DryRun`. Что нужно оставить, исключите, например `-Exclude Microsoft.BingWeather, MSTeams`. Опциональный список (Phone Link, Outlook, Get Help, Quick Assist, Sticky Notes, OneDrive Photos, Widgets) удаляется только с `-IncludeOptional`.
@@ -198,7 +200,7 @@ Get-ChildItem *.ps1 | ForEach-Object {
    Другие приложения (Калькулятор, Блокнот, Terminal, Snipping Tool и т.д.) скрипт сам не трогает. Удалить их можно по имени пакета, вместо списков:
 
    ```
-   .\SurfacePro5-Apps.ps1 -Name Microsoft.WindowsCalculator, Microsoft.ZuneMusic -DryRun
+   .\LeanWin-Apps.ps1 -Name Microsoft.WindowsCalculator, Microsoft.ZuneMusic -DryRun
    ```
 
    Защищённые пакеты (`$Protected` в скрипте, фреймворки, системные компоненты) `-Name` отказывается удалять.
@@ -209,10 +211,10 @@ Get-ChildItem *.ps1 | ForEach-Object {
    ```
    Restart-Computer
    # после перезагрузки, снова в PowerShell от администратора:
-   .\SurfaceSnapshot.ps1 -Mode List
-   .\SurfaceSnapshot.ps1 -Mode Compare -Before <имя снимка baseline>
-   .\SurfaceSnapshot.ps1 -Label after-tweaks
-   .\SurfaceCheck.ps1
+   .\LeanWinSnapshot.ps1 -Mode List
+   .\LeanWinSnapshot.ps1 -Mode Compare -Before <имя снимка baseline>
+   .\LeanWinSnapshot.ps1 -Label after-tweaks
+   .\LeanWinCheck.ps1
    ```
 
    Compare сравнивает базовый снимок с текущим состоянием и сохраняет отчёт `compare-*.txt` в папку снимков: это полный список изменений. Укажите `-Before` явно: без него берётся самый старый снимок, а у вас уже есть снимки раньше baseline.
@@ -222,7 +224,7 @@ Get-ChildItem *.ps1 | ForEach-Object {
 - «Синхронизация и резервное копирование» → «Дополнительные параметры» → «Скачать все файлы»: файлы по запросу без синхронизации не откроются;
 - «Управление резервным копированием» → выключить все папки: иначе Рабочий стол и Документы останутся указывать в папку OneDrive.
 
-Откат: `.\SurfacePro5-Policies.ps1 -Undo -Only '*\OneDrive\DisableFileSyncNGSC'` или снять галочку в GUI.
+Откат: `.\LeanWin-Policies.ps1 -Undo -Only '*\OneDrive\DisableFileSyncNGSC'` или снять галочку в GUI.
 
 **Геолокация** политикой (`-OptionalItem DisableLocation` или галочка `DisableLocation`) выключает её для Windows и всех приложений, сильнее, чем опциональная служба `lfsvc` в Services.ps1. Перестают работать автоматический часовой пояс, «Поиск устройства» и местоположение в приложениях. Сенсоры (поворот экрана, автояркость) не затрагиваются.
 
@@ -240,7 +242,7 @@ Get-ChildItem *.ps1 | ForEach-Object {
 
 ```
 Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name AUOptions
-.\SurfacePro5-Policies.ps1 -OptionalItem AUOptions
+.\LeanWin-Policies.ps1 -OptionalItem AUOptions
 ```
 
 ## Руками в Параметрах
@@ -251,7 +253,7 @@ Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 
 - Система → Питание и батарея → Режим питания: на батарее «Лучшая энергоэффективность», от сети «Сбалансированный» или «Максимальная производительность» (для игр и сборки).
 - Система → Дисплей → Яркость: «Менять яркость в зависимости от содержимого» → «Только на батарее».
-- Подсветка Type Cover: выключайте клавишами Fn+F1/F2.
+- Подсветка клавиатуры: выключайте, когда не нужна.
 
 ### Сеть и обновления
 
@@ -271,7 +273,7 @@ Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 
 - `gpedit.msc` → Конфигурация компьютера → Административные шаблоны → Компоненты Windows → Мини-приложения → «Разрешить мини-приложения»: **Отключено**. Затем `gpupdate /force`.
 
-После этого GUI и SurfaceCheck покажут пункт «на месте». Отменяется он тоже в gpedit («Не задано»). Это единственное исключение из правила «одни и те же политики — только в одном месте».
+После этого GUI и LeanWinCheck покажут пункт «на месте». Отменяется он тоже в gpedit («Не задано»). Это единственное исключение из правила «одни и те же политики — только в одном месте».
 
 ### Оформление и поиск
 
@@ -286,18 +288,18 @@ Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 
 ### Экран
 
-- Яркость на батарее держите не выше 40–50 %: на SP5 подсветка экрана съедает больше всего.
-- Intel Graphics Command Center → Система → Питание → «Энергосбережение дисплея» (Display Power Savings): вкл. Если центра нет, поставьте его из Store.
+- Яркость на батарее держите не выше 40–50 %: подсветка экрана обычно съедает больше всего.
+- С графикой Intel: Intel Graphics Command Center → Система → Питание → «Энергосбережение дисплея» (Display Power Savings): вкл. Если центра нет, поставьте его из Store.
 - Система → Дисплей → HDR → «Воспроизведение видео»: «Оптимизировать для продолжительной работы от батареи». Если этого пункта нет: Приложения → Воспроизведение видео → «Оптимизировать для экономии заряда».
-- Тёмная тема на этом экране (LCD) батарею не экономит.
+- Тёмная тема на LCD-экране батарею не экономит (на OLED экономит).
 
 ### Сон
 
-- **Прошивка и драйверы.** В Windows Update → Дополнительные параметры → Необязательные обновления поставьте всё от Surface. Ещё надёжнее скачать драйвер-пак «Surface Pro (5th Gen)» в формате MSI с сайта Microsoft. Версии прошивки и драйвера Wi-Fi Marvell показывает `SurfaceCheck.ps1`.
-- **Кто мешает глубокому сну.** В `sleep.html` откройте последнюю длинную сессию: блок «Top Offenders» и строки с большим процентом активности. Если это сетевой адаптер (Marvell) или «Network», примените `-DisconnectedStandby`. Если USB или HID, повторите тест с отстёгнутым Type Cover. `powercfg /requests` (тоже в SurfaceCheck) показывает, кто прямо сейчас не даёт уснуть.
+- **Прошивка и драйверы.** В Windows Update → Дополнительные параметры → Необязательные обновления поставьте прошивку и драйверы производителя. На Surface ещё надёжнее скачать драйвер-пак своей модели в формате MSI с сайта Microsoft. Версии прошивки и драйвера Wi-Fi показывает `LeanWinCheck.ps1`.
+- **Кто мешает глубокому сну.** В `sleep.html` откройте последнюю длинную сессию: блок «Top Offenders» и строки с большим процентом активности. Если это сетевой адаптер или «Network», примените `-DisconnectedStandby`. Если USB или HID, повторите тест с отключёнными USB-устройствами. `powercfg /requests` (тоже в LeanWinCheck) показывает, кто прямо сейчас не даёт уснуть.
 - **Bluetooth** выключайте, когда не нужны кнопка пера и мышь. Само рисование пером работает без Bluetooth.
 - **Гибернация вместо сна.** Если сон так и не удаётся починить, `-HibernateOnLid` убирает расход в закрытом состоянии полностью.
-- **Чего не делать.** Не включайте S3 (`PlatformAoAcOverride` и подобные твики): у Surface Pro 5 его нет в прошивке, и после такого твика планшет может не просыпаться или вообще не уходить в сон.
+- **Чего не делать.** Не включайте S3 (`PlatformAoAcOverride` и подобные твики): на большинстве устройств с Modern Standby его нет в прошивке, и после такого твика устройство может не просыпаться или вообще не уходить в сон.
 
 ## Чего ждать
 
@@ -314,9 +316,9 @@ Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 | Store-приложения | С `LetAppsRunInBackground`: нет уведомлений, пока приложение закрыто. | компромисс |
 | Поиск | Только локальные результаты, без Bing, облака и «интересного». На батарее индекс не обновляется, новые файлы найдутся после зарядки. | ожидаемо |
 | Пуск, Параметры, экран блокировки | Без советов, рекомендаций, рекламы и тихих установок продвигаемых приложений. | ожидаемо |
-| Сон на батарее | Плановые задачи и обслуживание больше не будят планшет. Обновления и обслуживание идут на зарядке или при работе. | ожидаемо |
-| С `-HibernateOnLid` | Закрыли Type Cover, и планшет гибернируется: открывается через 10–15 секунд, с экраном входа. | компромисс |
-| Переход на следующую версию Windows | Без Appraiser предложение 27H2 может прийти позже. Перед переходом выполните `.\SurfacePro5-Tasks.ps1 -Undo`. | помнить |
+| Сон на батарее | Плановые задачи и обслуживание больше не будят устройство. Обновления и обслуживание идут на зарядке или при работе. | ожидаемо |
+| С `-HibernateOnLid` | Закрыли крышку, и устройство гибернируется: открывается через 10–15 секунд, с экраном входа. | компромисс |
+| Переход на следующую версию Windows | Без Appraiser предложение 27H2 может прийти позже. Перед переходом выполните `.\LeanWin-Tasks.ps1 -Undo`. | помнить |
 
 ### Чего не будет
 
@@ -342,7 +344,7 @@ powercfg /qh SCHEME_CURRENT 44f3beca-a7c0-460e-9df2-bb8b99e0cba6 3619c3f2-afb2-4
 powercfg /qh SCHEME_CURRENT SUB_SLEEP RTCWAKE | Select-Object -Last 3
 ```
 
-Все значения на батарее разом, с колонкой «что должно быть», показывает `.\SurfaceCheck.ps1`. Режим питания на батарее там должен быть «Best power efficiency», а с `-MaxPerformanceOnAC` от сети «Best performance»; несовпадение подсвечивается жёлтым. GUI показывает то же предупреждение на вкладке «Питание». Сам режим скрипты не меняют, только проверяют.
+Все значения на батарее разом, с колонкой «что должно быть», показывает `.\LeanWinCheck.ps1`. Режим питания на батарее там должен быть «Best power efficiency», а с `-MaxPerformanceOnAC` от сети «Best performance»; несовпадение подсвечивается жёлтым. GUI показывает то же предупреждение на вкладке «Питание». Сам режим скрипты не меняют, только проверяют.
 
 - В Edge откройте `edge://policy`: политики со статусом OK. «Ignored» у Copilot-политик для рабочих профилей — это нормально.
 - На батарее дайте нагрузку и посмотрите в Диспетчере задач → Производительность: скорость не должна заметно превышать 2,5 ГГц (с `-KeepTurbo` превышает на всплесках, это нормально). Если превышает без `-KeepTurbo`, проверьте режим питания на батарее.
@@ -371,10 +373,10 @@ powercfg /energy /duration 300 /output "$env:USERPROFILE\Desktop\energy.html"
 
 ### Тест сна: кто мешает HW DRIPS
 
-1. Включите режим «в самолёте» и закройте планшет минут на 40.
+1. Включите режим «в самолёте» и закройте крышку минут на 40.
 2. Выполните `powercfg /sleepstudy /output "$env:USERPROFILE\Desktop\sleep.html"`.
-3. Если в последней сессии HW DRIPS стал больше 0 %, виноват Wi-Fi или Bluetooth: примените `.\SurfacePro5-Power.ps1 -DisconnectedStandby`.
-4. Если HW DRIPS всё ещё 0 %, повторите тест с отстёгнутым Type Cover.
+3. Если в последней сессии HW DRIPS стал больше 0 %, виноват Wi-Fi или Bluetooth: примените `.\LeanWin-Power.ps1 -DisconnectedStandby`.
+4. Если HW DRIPS всё ещё 0 %, повторите тест с отключёнными USB-устройствами.
 
 ### Через 2–3 дня обычной работы
 
@@ -393,16 +395,16 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 
 | Что вернуть | Команда |
 | --- | --- |
-| Питание | `.\SurfacePro5-Power.ps1 -Undo` |
-| Политики и настройки | `.\SurfacePro5-Policies.ps1 -Undo` |
-| Плановые задачи | `.\SurfacePro5-Tasks.ps1 -Undo` |
-| Службы | `.\SurfacePro5-Services.ps1 -Undo` |
-| Политика Windows Update | `.\SurfacePro5-Policies.ps1 -Undo -Only '*\WindowsUpdate\AU\AUOptions'` или снять галочку в GUI. Если значение задавали вручную: `Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name AUOptions` |
-| Приложения | Microsoft Store, поиск по названию. Список удалённого лежит в `C:\ProgramData\SurfaceTweaks\apps-removed.json` |
-| Всё разом, до базового снимка | `.\SurfaceSnapshot.ps1 -Mode Restore -Snapshot <имя> -ExactRegistry -DryRun`, затем без `-DryRun` |
-| Если Windows не загружается | Среда восстановления → Восстановление системы → точка «SurfaceSnapshot …-baseline» |
+| Питание | `.\LeanWin-Power.ps1 -Undo` |
+| Политики и настройки | `.\LeanWin-Policies.ps1 -Undo` |
+| Плановые задачи | `.\LeanWin-Tasks.ps1 -Undo` |
+| Службы | `.\LeanWin-Services.ps1 -Undo` |
+| Политика Windows Update | `.\LeanWin-Policies.ps1 -Undo -Only '*\WindowsUpdate\AU\AUOptions'` или снять галочку в GUI. Если значение задавали вручную: `Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name AUOptions` |
+| Приложения | Microsoft Store, поиск по названию. Список удалённого лежит в `C:\ProgramData\LeanWin\apps-removed.json` |
+| Всё разом, до базового снимка | `.\LeanWinSnapshot.ps1 -Mode Restore -Snapshot <имя> -ExactRegistry -DryRun`, затем без `-DryRun` |
+| Если Windows не загружается | Среда восстановления → Восстановление системы → точка «LeanWin …-baseline» |
 
-Имена снимков показывает `.\SurfaceSnapshot.ps1 -Mode List`. Restore сначала сохраняет текущее состояние в снимок `pre-restore-*`, так что и сам откат можно отменить. Ненужные снимки удаляет `-Mode Remove -Snapshot <имя>`, вместе с их точкой восстановления.
+Имена снимков показывает `.\LeanWinSnapshot.ps1 -Mode List`. Restore сначала сохраняет текущее состояние в снимок `pre-restore-*`, так что и сам откат можно отменить. Ненужные снимки удаляет `-Mode Remove -Snapshot <имя>`, вместе с их точкой восстановления.
 
 ## Обслуживание
 
@@ -414,22 +416,22 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 
 ### Перед большим обновлением Windows
 
-- `.\SurfacePro5-Tasks.ps1 -Undo`, чтобы Appraiser проверил совместимость.
-- Новый снимок: `.\SurfaceSnapshot.ps1 -Label before-upgrade`.
-- После обновления запустите `.\SurfaceCheck.ps1 -CpuSeconds 0` и посмотрите раздел «Tweak state»: строки `DIFFERENT` показывают, что сбросилось. Перезапустите скрипт, к которому они относятся (исходные значения в бэкапах сохранятся).
+- `.\LeanWin-Tasks.ps1 -Undo`, чтобы Appraiser проверил совместимость.
+- Новый снимок: `.\LeanWinSnapshot.ps1 -Label before-upgrade`.
+- После обновления запустите `.\LeanWinCheck.ps1 -CpuSeconds 0` и посмотрите раздел «Tweak state»: строки `DIFFERENT` показывают, что сбросилось. Перезапустите скрипт, к которому они относятся (исходные значения в бэкапах сохранятся).
 
 ## Нужен ли Win11Debloat
 
-Нет. Скрипты уже делают всё, что Win11Debloat, WinUtil или O&O ShutUp10++ дают для батареи и приватности: телеметрия, Copilot и Recall, облачный ИИ в Paint и Notepad, Bing в поиске, советы и реклама, Widgets, Edge, Xbox, удаление приложений. Из приватности Win11Debloat у нас нет подсказок Store в поиске (он закрывает доступ к базе Store запретом в ACL, это слишком грубо) и выключения функций Copilot+ PC вроде Click to Do: без NPU их на этом Surface нет. Сверх этого у таких утилит в основном оформление: классическое контекстное меню, кнопки панели задач, вид Проводника. Батарее оно ничего не даёт.
+Нет. Скрипты уже делают всё, что Win11Debloat, WinUtil или O&O ShutUp10++ дают для батареи и приватности: телеметрия, Copilot и Recall, облачный ИИ в Paint и Notepad, Bing в поиске, советы и реклама, Widgets, Edge, Xbox, удаление приложений. Из приватности Win11Debloat у нас нет подсказок Store в поиске (он закрывает доступ к базе Store запретом в ACL, это слишком грубо) и выключения функций Copilot+ PC вроде Click to Do: они есть только на устройствах с NPU. Сверх этого у таких утилит в основном оформление: классическое контекстное меню, кнопки панели задач, вид Проводника. Батарее оно ничего не даёт.
 
 Чем мешает запуск поверх:
 
 - Их изменения не попадут в бэкапы `-Undo`, а пересекающиеся настройки при откате вернутся не туда.
-- Часть твиков вредна именно для планшета.
+- Часть твиков вредна именно для ноутбуков и планшетов.
 
 Если оформление всё-таки нужно:
 
-1. `.\SurfaceSnapshot.ps1 -Label before-debloat`
+1. `.\LeanWinSnapshot.ps1 -Label before-debloat`
 2. Win11Debloat в режиме Custom, отметить только пункты интерфейса. Его GUI сам отмечает пункты, которые уже применены нашими скриптами. **Не снимайте эти галочки**: снятая галочка у применённого пункта означает «откатить», и он вернёт наши значения в обход наших бэкапов.
 3. Не применять ни при каких условиях:
    - «Disable Modern Standby Networking» (включён по умолчанию): политика выключает сеть во сне и от зарядки и перекрывает `Power.ps1`;
@@ -439,11 +441,11 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
    - массовые твики служб (WinUtil «Advanced»);
    - отключение служб сенсоров, Bluetooth и ввода с пера;
    - отключение Windows Update и Defender.
-4. `.\SurfaceSnapshot.ps1 -Mode Compare -Before <имя снимка before-debloat>`: проверить, что именно изменилось.
+4. `.\LeanWinSnapshot.ps1 -Mode Compare -Before <имя снимка before-debloat>`: проверить, что именно изменилось.
 
 ## Что не трогаем
 
-Эти компоненты нужны планшету или безопасности, и скрипты пропускают их, даже если в списки что-то попадёт по ошибке:
+Эти компоненты нужны ноутбуку, планшету или безопасности, и скрипты пропускают их, даже если в списки что-то попадёт по ошибке:
 
 | Компонент | Зачем оставлен |
 | --- | --- |
@@ -451,9 +453,9 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 | Bluetooth и сопряжение устройств | Мышь, кнопка пера |
 | Windows Hello, камера | Вход по лицу, камеры |
 | Wi-Fi, сеть, учёт трафика | Связь, лимитное подключение |
-| Windows Update, Delivery Optimization (только HTTP), WaaSMedic | Обновления безопасности, прошивка и драйверы Surface |
+| Windows Update, Delivery Optimization (только HTTP), WaaSMedic | Обновления безопасности, прошивка и драйверы |
 | Defender (кроме отправки образцов файлов), брандмауэр, SmartScreen, защита от мошеннических сайтов в Edge | Защита. Облачная проверка Defender остаётся, а файлы целиком в Microsoft не уходят (`SubmitSamplesConsent=2`) |
 | Поиск Windows | Поиск файлов (на батарее только по готовому индексу) |
 | Служба диагностики (DPS) и SRUM | Без них battery report и sleep study перестанут показывать данные |
-| Приложение Surface, Store, App Installer (winget), Фото, Камера, Ножницы, Whiteboard/Journal, Paint, Notepad | Настройки пера, установка программ, повседневные инструменты |
+| Приложение Surface (если есть), Store, App Installer (winget), Фото, Камера, Ножницы, Whiteboard/Journal, Paint, Notepad | Настройки пера, установка программ, повседневные инструменты |
 | Оптимизация дисков, задачи лицензирования и ввода | TRIM для SSD, активация, распознавание рукописного ввода |

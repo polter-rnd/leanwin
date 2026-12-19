@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Removes preinstalled apps that a Surface Pro 5 used as a tablet does not need (Windows 11).
+    Removes preinstalled Windows 11 apps that most people do not need.
 
 .DESCRIPTION
     Removes the listed Store apps for all users and deprovisions them, so they do not
@@ -14,8 +14,8 @@
     not even with -Name. Apps named in $Core or $Optional are never protected.
 
     There is no automatic undo: removed apps can be reinstalled from Microsoft Store.
-    The list of removed packages is written to %ProgramData%\SurfaceTweaks\apps-removed.json,
-    and SurfaceSnapshot.ps1 -Mode Restore also lists them.
+    The list of removed packages is written to %ProgramData%\LeanWin\apps-removed.json,
+    and LeanWinSnapshot.ps1 -Mode Restore also lists them.
 
 .PARAMETER IncludeOptional
     Also remove the optional list (read the notes in $Optional first).
@@ -32,10 +32,10 @@
     Show what would be removed without removing anything.
 
 .EXAMPLE
-    .\SurfacePro5-Apps.ps1 -DryRun
-    .\SurfacePro5-Apps.ps1
-    .\SurfacePro5-Apps.ps1 -IncludeOptional -Exclude Microsoft.YourPhone
-    .\SurfacePro5-Apps.ps1 -Name Microsoft.WindowsCalculator -DryRun
+    .\LeanWin-Apps.ps1 -DryRun
+    .\LeanWin-Apps.ps1
+    .\LeanWin-Apps.ps1 -IncludeOptional -Exclude Microsoft.YourPhone
+    .\LeanWin-Apps.ps1 -Name Microsoft.WindowsCalculator -DryRun
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +46,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$LogDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
+$LogDir  = Join-Path $env:ProgramData 'LeanWin'
 $LogFile = Join-Path $LogDir 'apps-removed.json'
 
 # ---------------------------------------------------------------------------

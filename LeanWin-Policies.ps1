@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Battery-oriented policy tweaks for Surface Pro 5 (Windows 11 Pro) with backup and rollback.
+    Battery-oriented policy tweaks for Windows 11 with backup and rollback.
 
 .DESCRIPTION
     Sets Group Policy registry values that cut telemetry and background activity:
@@ -13,7 +13,7 @@
     Pen, touch, Windows Update, Defender and Windows Hello are not touched.
 
     The previous state of every value is saved on the first run to
-    %ProgramData%\SurfaceTweaks\policies-backup.json and restored with -Undo.
+    %ProgramData%\LeanWin\policies-backup.json and restored with -Undo.
     HKCU values are written for the user running the script (run it from your own account).
 
 .PARAMETER DryRun
@@ -44,14 +44,14 @@
     the rest stay in the backup.
 
 .EXAMPLE
-    .\SurfacePro5-Policies.ps1 -DryRun
-    .\SurfacePro5-Policies.ps1
-    .\SurfacePro5-Policies.ps1 -IncludeOptional
-    .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground
-    .\SurfacePro5-Policies.ps1 -OptionalItem LetAppsRunInBackground -AllowBackgroundApps 5319275A.WhatsAppDesktop_cv1g1gvanyjgm
-    .\SurfacePro5-Policies.ps1 -Exclude '*\Edge\NetworkPredictionOptions'
-    .\SurfacePro5-Policies.ps1 -Undo
-    .\SurfacePro5-Policies.ps1 -Undo -Only '*\Edge\NetworkPredictionOptions'
+    .\LeanWin-Policies.ps1 -DryRun
+    .\LeanWin-Policies.ps1
+    .\LeanWin-Policies.ps1 -IncludeOptional
+    .\LeanWin-Policies.ps1 -OptionalItem LetAppsRunInBackground
+    .\LeanWin-Policies.ps1 -OptionalItem LetAppsRunInBackground -AllowBackgroundApps 5319275A.WhatsAppDesktop_cv1g1gvanyjgm
+    .\LeanWin-Policies.ps1 -Exclude '*\Edge\NetworkPredictionOptions'
+    .\LeanWin-Policies.ps1 -Undo
+    .\LeanWin-Policies.ps1 -Undo -Only '*\Edge\NetworkPredictionOptions'
 #>
 [CmdletBinding()]
 param(
@@ -66,7 +66,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
+$BackupDir  = Join-Path $env:ProgramData 'LeanWin'
 $BackupFile = Join-Path $BackupDir 'policies-backup.json'
 
 function New-Policy([string]$Path, [string]$Name, $Value, [string]$Note, [string]$Type = 'DWord') {
@@ -74,7 +74,7 @@ function New-Policy([string]$Path, [string]$Name, $Value, [string]$Note, [string
 }
 
 # ---------------------------------------------------------------------------
-# Core list: safe for this device.
+# Core list: safe on any Windows 11 PC.
 # ---------------------------------------------------------------------------
 $Core = @(
     # Telemetry
@@ -175,7 +175,7 @@ $Core = @(
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NetworkPredictionOptions' 2 'No link/page preloading (pages may open a bit slower)'
 
     # Windows: Copilot, Recall, search cloud content
-    New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 'Windows Copilot off (legacy policy; remove the Copilot app with SurfacePro5-Apps.ps1)'
+    New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 'Windows Copilot off (legacy policy; remove the Copilot app with LeanWin-Apps.ps1)'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 'Recall snapshots off (not supported on this hardware anyway)'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'AllowRecallEnablement' 0 'Recall cannot be enabled'
     New-Policy 'HKLM:\SOFTWARE\Policies\WindowsNotepad' 'DisableAIFeatures' 1 'Notepad: no Copilot/AI rewrite and summarize'
@@ -455,5 +455,5 @@ if (-not $DryRun) {
     Save-Backup $backup
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
     Write-Host 'Done. Reboot to apply (restart Edge for Edge policies; check edge://policy).' -ForegroundColor Cyan
-    Write-Host 'Roll back with: .\SurfacePro5-Policies.ps1 -Undo' -ForegroundColor Cyan
+    Write-Host 'Roll back with: .\LeanWin-Policies.ps1 -Undo' -ForegroundColor Cyan
 }

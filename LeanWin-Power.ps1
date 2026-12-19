@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Power settings for Surface Pro 5 (Windows 11) with backup and rollback:
+    Power settings for Windows 11 laptops and tablets with backup and rollback:
     battery savings on battery, optionally maximum performance when plugged in.
 
 .DESCRIPTION
@@ -15,9 +15,9 @@
       - USB selective suspend = Enabled
       - Wireless adapter power saving = Maximum power saving
       - Intel graphics power plan = Maximum battery life (skipped if the driver does not expose it)
-      - Wake timers = Disabled (scheduled tasks cannot wake the tablet from sleep)
+      - Wake timers = Disabled (scheduled tasks cannot wake the device from sleep)
       - Hibernate after -HibernateMinutes of sleep (default 60)
-      - with -HibernateOnLid: closing the Type Cover hibernates instead of sleeping
+      - with -HibernateOnLid: closing the lid hibernates instead of sleeping
       - with -DisconnectedStandby: network is off during sleep (no mail/chat sync while asleep,
         but Wi-Fi stops keeping the chip out of deep sleep)
     With -MaxPerformanceOnAC also the PLUGGED-IN (AC) values:
@@ -30,20 +30,20 @@
     The hibernate settings are skipped with a warning if hibernation is off or the
     hibernation file is "reduced" (fix with: powercfg /h /type full).
 
-    The original values are saved to %ProgramData%\SurfaceTweaks\power-backup.json
+    The original values are saved to %ProgramData%\LeanWin\power-backup.json
     before each change (the first value seen is kept) and restored with -Undo.
 
 .PARAMETER EnergySaverPercent
     Battery level at which energy saver turns on automatically (default 40).
 
 .PARAMETER HibernateMinutes
-    Minutes of sleep on battery before the tablet hibernates (default 60).
+    Minutes of sleep on battery before the device hibernates (default 60).
 
 .PARAMETER KeepTurbo
     Keep Turbo Boost on battery and set the processor energy performance preference
     (PERFEPP) to -Epp instead. If an earlier run disabled Turbo, its original value is restored.
     Note: the Windows power mode (Best power efficiency) can override EPP; check with
-    SurfaceCheck.ps1 and under load in Task Manager.
+    LeanWinCheck.ps1 and under load in Task Manager.
 
 .PARAMETER Epp
     Energy performance preference on battery with -KeepTurbo: 0 = maximum performance,
@@ -54,7 +54,7 @@
     (games, builds). Battery values are not affected.
 
 .PARAMETER HibernateOnLid
-    On battery, closing the Type Cover hibernates the tablet (no drain while closed,
+    On battery, closing the lid hibernates the device (no drain while closed,
     resume takes about 10-15 s instead of instant).
 
 .PARAMETER DisconnectedStandby
@@ -76,17 +76,17 @@
     in the backup.
 
 .EXAMPLE
-    .\SurfacePro5-Power.ps1 -DryRun
-    .\SurfacePro5-Power.ps1
-    .\SurfacePro5-Power.ps1 -EnergySaverPercent 30
-    .\SurfacePro5-Power.ps1 -HibernateOnLid
-    .\SurfacePro5-Power.ps1 -KeepTurbo
-    .\SurfacePro5-Power.ps1 -KeepTurbo -Epp 85
-    .\SurfacePro5-Power.ps1 -DisconnectedStandby
-    .\SurfacePro5-Power.ps1 -MaxPerformanceOnAC
-    .\SurfacePro5-Power.ps1 -Exclude WifiPower, UsbSuspend
-    .\SurfacePro5-Power.ps1 -Undo
-    .\SurfacePro5-Power.ps1 -Undo -Only GraphicsAC, TurboAC
+    .\LeanWin-Power.ps1 -DryRun
+    .\LeanWin-Power.ps1
+    .\LeanWin-Power.ps1 -EnergySaverPercent 30
+    .\LeanWin-Power.ps1 -HibernateOnLid
+    .\LeanWin-Power.ps1 -KeepTurbo
+    .\LeanWin-Power.ps1 -KeepTurbo -Epp 85
+    .\LeanWin-Power.ps1 -DisconnectedStandby
+    .\LeanWin-Power.ps1 -MaxPerformanceOnAC
+    .\LeanWin-Power.ps1 -Exclude WifiPower, UsbSuspend
+    .\LeanWin-Power.ps1 -Undo
+    .\LeanWin-Power.ps1 -Undo -Only GraphicsAC, TurboAC
 #>
 [CmdletBinding()]
 param(
@@ -107,10 +107,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
+$BackupDir  = Join-Path $env:ProgramData 'LeanWin'
 $BackupFile = Join-Path $BackupDir 'power-backup.json'
 
-# Short names for -Exclude / -Only, by "Sub/Setting/Side". SurfaceCheck.ps1 reads this table too.
+# Short names for -Exclude / -Only, by "Sub/Setting/Side". LeanWinCheck.ps1 reads this table too.
 $PowerKeys = @{
     'SUB_PROCESSOR/PERFBOOSTMODE/DC'   = 'TurboDC'
     'SUB_PROCESSOR/PERFBOOSTMODE/AC'   = 'TurboAC'
@@ -159,7 +159,7 @@ if ($KeepTurbo) {
     $Settings = @(New-PowerSetting 'SUB_PROCESSOR' 'PERFEPP' DC $Epp "Turbo kept on battery, energy performance preference $Epp") + $Settings
 }
 if ($HibernateOnLid) {
-    $Settings += New-PowerSetting 'SUB_BUTTONS' 'LIDACTION' DC 2 'Closing the Type Cover on battery: hibernate' -NeedsHibernate
+    $Settings += New-PowerSetting 'SUB_BUTTONS' 'LIDACTION' DC 2 'Closing the lid on battery: hibernate' -NeedsHibernate
 }
 if ($DisconnectedStandby) {
     $Settings += New-PowerSetting 'fea3413e-7e05-4911-9a71-700331f1c294' 'f15576e8-98b7-4186-b944-eafa664402d9' DC 0 'Networking in standby on battery: off'
@@ -203,7 +203,7 @@ function Get-SettingId([string]$Sub, [string]$Setting, [string]$Side) {
 }
 
 # Entries from earlier versions have only OldDc and no Side/Target.
-# Target = the value this script last set (SurfaceCheck.ps1 compares against it).
+# Target = the value this script last set (LeanWinCheck.ps1 compares against it).
 function ConvertFrom-BackupEntry($v) {
     $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
     $old  = if ($null -ne $v.Old) { $v.Old } else { $v.OldDc }
@@ -379,5 +379,5 @@ foreach ($r in $RegSettings) {
 if (-not $DryRun -and ($backup.Count -or $regBackup.Count)) {
     if ($changed) { powercfg /setactive $scheme }
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
-    Write-Host 'Roll back with: .\SurfacePro5-Power.ps1 -Undo' -ForegroundColor Cyan
+    Write-Host 'Roll back with: .\LeanWin-Power.ps1 -Undo' -ForegroundColor Cyan
 }

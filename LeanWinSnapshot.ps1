@@ -1,10 +1,10 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Snapshot / compare / restore system settings before and after tweaking (Surface Pro 5, Windows 11).
+    Snapshot / compare / restore system settings before and after tweaking (Windows 11).
 
 .DESCRIPTION
-    Save     - saves the current state to %ProgramData%\SurfaceTweaks\Snapshots\<timestamp>[-label]:
+    Save     - saves the current state to %ProgramData%\LeanWin\Snapshots\<timestamp>[-label]:
                power scheme (.pow export + readable AC/DC table), service startup types,
                scheduled task states, installed/provisioned Appx packages, optional features,
                startup items, network adapter advanced settings, and registry keys that
@@ -43,17 +43,17 @@
     Restore / Remove: only show what would be changed.
 
 .EXAMPLE
-    .\SurfaceSnapshot.ps1 -Label before-tweaks
-    .\SurfaceSnapshot.ps1 -Mode Compare
-    .\SurfaceSnapshot.ps1 -Mode Compare -Before 20261125-1810-before-tweaks -After 20261126-0900-after-debloat
-    .\SurfaceSnapshot.ps1 -Mode Restore
-    .\SurfaceSnapshot.ps1 -Mode Restore -Snapshot 20261125-1810-before-tweaks -DryRun
-    .\SurfaceSnapshot.ps1 -Mode Restore -Snapshot 20261125-1810-before-tweaks -ExactRegistry
-    .\SurfaceSnapshot.ps1 -Mode List
-    .\SurfaceSnapshot.ps1 -Mode Remove
-    .\SurfaceSnapshot.ps1 -Mode Remove -Snapshot 20261125-1810-before-tweaks -DryRun
-    .\SurfaceSnapshot.ps1 -Mode Remove -Snapshot 20261125-1810-before-tweaks
-    .\SurfaceSnapshot.ps1 -Mode Remove -All -Force
+    .\LeanWinSnapshot.ps1 -Label before-tweaks
+    .\LeanWinSnapshot.ps1 -Mode Compare
+    .\LeanWinSnapshot.ps1 -Mode Compare -Before 20261125-1810-before-tweaks -After 20261126-0900-after-debloat
+    .\LeanWinSnapshot.ps1 -Mode Restore
+    .\LeanWinSnapshot.ps1 -Mode Restore -Snapshot 20261125-1810-before-tweaks -DryRun
+    .\LeanWinSnapshot.ps1 -Mode Restore -Snapshot 20261125-1810-before-tweaks -ExactRegistry
+    .\LeanWinSnapshot.ps1 -Mode List
+    .\LeanWinSnapshot.ps1 -Mode Remove
+    .\LeanWinSnapshot.ps1 -Mode Remove -Snapshot 20261125-1810-before-tweaks -DryRun
+    .\LeanWinSnapshot.ps1 -Mode Remove -Snapshot 20261125-1810-before-tweaks
+    .\LeanWinSnapshot.ps1 -Mode Remove -All -Force
 #>
 [CmdletBinding()]
 param(
@@ -70,7 +70,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$Root = Join-Path $env:ProgramData 'SurfaceTweaks\Snapshots'
+$Root = Join-Path $env:ProgramData 'LeanWin\Snapshots'
 
 # Registry keys commonly changed by Win11Debloat / WinUtil / Sophia and by power tweaks.
 $RegKeys = @(
@@ -140,7 +140,7 @@ function Set-StartMode([string]$Name, [string]$ModeName) {
 }
 
 # Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
-# COM API: Get-ScheduledTask costs about 1.5 s per call on a Surface Pro 5 (a restore checks hundreds).
+# COM API: Get-ScheduledTask costs about 1.5 s per call on slow hardware (a restore checks hundreds).
 $script:TaskService = $null
 try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
 function Get-TaskState([string]$Path, [string]$Name) {
@@ -259,7 +259,7 @@ function Save-Snapshot([string]$Name, [bool]$RestorePoint = $true) {
         $oldFreq = (Get-ItemProperty -Path $srKey -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue).SystemRestorePointCreationFrequency
         try {
             Set-ItemProperty -Path $srKey -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord -ErrorAction Stop
-            Checkpoint-Computer -Description "SurfaceSnapshot $Name" -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
+            Checkpoint-Computer -Description "LeanWin $Name" -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
             Write-Host '  restore point created' -ForegroundColor Green
         } catch {
             Write-Warning "  restore point not created (is System Restore on for C:?): $($_.Exception.Message)"
@@ -469,7 +469,7 @@ function Restore-Snapshot([string]$Dir) {
 }
 
 function Save-FeatureTemp {
-    $tmp = Join-Path $env:TEMP ('surface-feat-' + [guid]::NewGuid().Guid)
+    $tmp = Join-Path $env:TEMP ('leanwin-feat-' + [guid]::NewGuid().Guid)
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
     Get-WindowsOptionalFeature -Online -ErrorAction SilentlyContinue |
         Select-Object FeatureName, @{ n = 'State'; e = { "$($_.State)" } } |
@@ -487,8 +487,8 @@ function Remove-RestorePointByDescription([string]$Description) {
         Write-Host "  no restore point '$Description' (never created or already removed)" -ForegroundColor Gray
         return
     }
-    if (-not ('SurfaceTweaks.SrClient' -as [type])) {
-        Add-Type -Namespace SurfaceTweaks -Name SrClient -MemberDefinition @'
+    if (-not ('LeanWin.SrClient' -as [type])) {
+        Add-Type -Namespace LeanWin -Name SrClient -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("srclient.dll")]
 public static extern int SRRemoveRestorePoint(int index);
 '@
@@ -496,7 +496,7 @@ public static extern int SRRemoveRestorePoint(int index);
     foreach ($p in $points) {
         $seq = [int]$p.SequenceNumber
         Invoke-Step "  restore point #${seq} '$Description' deleted" {
-            $rc = [SurfaceTweaks.SrClient]::SRRemoveRestorePoint($seq)
+            $rc = [LeanWin.SrClient]::SRRemoveRestorePoint($seq)
             if ($rc -ne 0) { throw "SRRemoveRestorePoint returned $rc" }
         }
     }
@@ -524,7 +524,7 @@ function Remove-Snapshot([string]$Dir) {
     if (-not (Test-Path "$Dir\services.csv")) { Write-Warning "Not a snapshot folder: $Dir"; return }
     $name = Split-Path $Dir -Leaf
     Write-Host "Removing snapshot: $name" -ForegroundColor Cyan
-    Remove-RestorePointByDescription "SurfaceSnapshot $name"
+    Remove-RestorePointByDescription "LeanWin $name"
     Remove-RestoredPowerScheme $name
     Invoke-Step "  folder $Dir deleted" { Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction Stop }
 }
@@ -547,7 +547,7 @@ function Show-Snapshots {
             Label        = if ($info) { $info.Label } else { '' }
             Build        = if ($info) { $info.Build } else { '' }
             Type         = $kind
-            RestorePoint = if ($rpDescs -contains "SurfaceSnapshot $($_.Name)") { 'yes' } else { '-' }
+            RestorePoint = if ($rpDescs -contains "LeanWin $($_.Name)") { 'yes' } else { '-' }
             SizeKB       = $sizeKb
         }
     } | Format-Table -AutoSize | Out-String -Width 200 | Write-Host

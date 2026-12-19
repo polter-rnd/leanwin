@@ -1,20 +1,20 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Read-only health check for battery life on Surface Pro 5 (Windows 11).
+    Read-only battery-life health check for Windows 11.
 
 .DESCRIPTION
     Changes nothing. Prints a report and saves it to
-    %ProgramData%\SurfaceTweaks\check-<timestamp>.txt:
+    %ProgramData%\LeanWin\check-<timestamp>.txt:
       - Windows build, Insider or not
-      - power mode (overlay) and the on-battery values the SurfacePro5-Power.ps1 tweaks set
+      - power mode (overlay) and the on-battery values the LeanWin-Power.ps1 tweaks set
       - sleep: available sleep states, hibernation file type, active power requests,
         wake timers, devices allowed to wake the PC
       - hypervisor: Hyper-V / WSL / VM Platform / Sandbox, VBS and memory integrity
       - startup: Run keys (with their enabled/disabled state), startup folders,
         third-party logon/boot tasks, third-party auto-start services
-      - firmware and drivers: UEFI version, Surface firmware, Wi-Fi, Bluetooth, Type Cover
-      - which SurfaceTweaks scripts were applied (backup files), Windows Update and
+      - firmware and drivers: UEFI version, firmware, Wi-Fi, Bluetooth, graphics
+      - which LeanWin scripts were applied (backup files), Windows Update and
         background-app policies
       - tweak state: every service, task, policy, power value and app from the scripts'
         own lists, current value vs target (lists are read from the .ps1 files in the same
@@ -32,10 +32,10 @@
     without console output and write them as JSON to this path.
 
 .EXAMPLE
-    .\SurfaceCheck.ps1
-    .\SurfaceCheck.ps1 -CpuSeconds 60
-    .\SurfaceCheck.ps1 -Reports
-    .\SurfaceCheck.ps1 -StateJson C:\ProgramData\SurfaceTweaks\state.json
+    .\LeanWinCheck.ps1
+    .\LeanWinCheck.ps1 -CpuSeconds 60
+    .\LeanWinCheck.ps1 -Reports
+    .\LeanWinCheck.ps1 -StateJson C:\ProgramData\LeanWin\state.json
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +46,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$OutDir = Join-Path $env:ProgramData 'SurfaceTweaks'
+$OutDir = Join-Path $env:ProgramData 'LeanWin'
 $Report = New-Object System.Collections.Generic.List[string]
 $Quiet  = [bool]$StateJson
 $CheckState  = [ordered]@{}   # what -StateJson writes for the GUI
@@ -165,7 +165,7 @@ $checks = @(
     @{ N = 'Hibernate after, s';               Sub = 'SUB_SLEEP';       Set = 'HIBERNATEIDLE';   Want = 3600 }
     @{ N = 'Sleep after, s';                   Sub = 'SUB_SLEEP';       Set = 'STANDBYIDLE';     Want = $null }
     @{ N = 'Screen off after, s';              Sub = 'SUB_VIDEO';       Set = 'VIDEOIDLE';       Want = $null }
-    @{ N = 'Lid/Type Cover (1 sleep, 2 hib.)'; Sub = 'SUB_BUTTONS';     Set = 'LIDACTION';       Want = $null }
+    @{ N = 'Lid action (1 sleep, 2 hib.)';     Sub = 'SUB_BUTTONS';     Set = 'LIDACTION';       Want = $null }
     @{ N = 'Network in standby (0 = off)';     Sub = 'fea3413e-7e05-4911-9a71-700331f1c294'; Set = 'f15576e8-98b7-4186-b944-eafa664402d9'; Want = $null }
 )
 $rows = foreach ($c in $checks) {
@@ -287,20 +287,20 @@ $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue
 if ($bios) { Write-Line ("  UEFI: {0}, {1:yyyy-MM-dd}" -f $bios.SMBIOSBIOSVersion, $bios.ReleaseDate) }
 $drvRows = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue |
     Where-Object { $_.DeviceName -and ($_.DeviceClass -eq 'FIRMWARE' -or
-        $_.DeviceName -match 'Marvell|AVASTAR|Wireless|Wi-?Fi|Bluetooth|Type Cover|Surface Pen|Intel\(R\) (HD|UHD|Iris)|Management Engine') } |
+        $_.DeviceName -match 'Wireless|Wi-?Fi|Bluetooth|Type Cover|Surface Pen|Intel\(R\) (HD|UHD|Iris)|Management Engine') } |
     Sort-Object DeviceClass, DeviceName -Unique |
     ForEach-Object {
         $date = if ($_.DriverDate) { ([datetime]$_.DriverDate).ToString('yyyy-MM-dd') } else { '' }
         [pscustomobject]@{ Class = $_.DeviceClass; Device = $_.DeviceName; Version = $_.DriverVersion; Date = $date }
     }
 Write-Table $drvRows
-Write-Line '  Newest Surface Pro 5 firmware/drivers: Windows Update (optional updates) or the Surface Pro (5th Gen) driver pack MSI.'
+Write-Line '  Newest firmware/drivers: Windows Update (optional updates) or the manufacturer support site.'
 }   # end of slow sections
 
 # ---------------------------------------------------------------------------
-# SurfaceTweaks state and related policies
+# LeanWin state and related policies
 # ---------------------------------------------------------------------------
-Write-Section 'SurfaceTweaks state'
+Write-Section 'LeanWin state'
 foreach ($f in 'services-backup.json', 'tasks-backup.json', 'policies-backup.json', 'power-backup.json', 'apps-removed.json') {
     $p = Join-Path $OutDir $f
     $state = if (Test-Path $p) { 'present (applied, can be undone)' } else { '-' }
@@ -317,7 +317,7 @@ Write-Line "  LetAppsRunInBackground policy: $(if ($ap -and $null -ne $ap.LetApp
 $CheckState.BackgroundApps = [ordered]@{
     Policy = $(if ($ap) { $ap.LetAppsRunInBackground } else { $null })
     Allowed = @(if ($ap -and $ap.LetAppsRunInBackground_ForceAllowTheseApps) { $ap.LetAppsRunInBackground_ForceAllowTheseApps })
-    # Was the exception list written by SurfacePro5-Policies.ps1 (so it can be undone)?
+    # Was the exception list written by LeanWin-Policies.ps1 (so it can be undone)?
     InBackup = [bool](@((Read-JsonFile 'policies-backup.json').Entries) | Where-Object { $_ -and $_.Name -eq 'LetAppsRunInBackground_ForceAllowTheseApps' })
 }
 if ($ap -and $ap.LetAppsRunInBackground_ForceAllowTheseApps) {
@@ -375,7 +375,7 @@ function Get-ScriptHashtable($Parsed, [string]$Var) {
 }
 
 # Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
-# COM API: Get-ScheduledTask costs about 1.5 s per call on a Surface Pro 5 (31 tasks = 45+ s).
+# COM API: Get-ScheduledTask costs about 1.5 s per call on slow hardware (31 tasks = 45+ s).
 $script:TaskService = $null
 try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
 function Get-TaskState([string]$Path, [string]$Name) {
@@ -424,7 +424,7 @@ function Get-TweakState {
     $applied = [ordered]@{}
 
     # --- Services ---
-    $svc = Get-ScriptAst 'SurfacePro5-Services.ps1'
+    $svc = Get-ScriptAst 'LeanWin-Services.ps1'
     $bk = Read-JsonFile 'services-backup.json'
     $applied.Services = $null -ne $bk
     $inBackup = @(@($bk) | Where-Object { $_ } | ForEach-Object { $_.Name })
@@ -439,7 +439,7 @@ function Get-TweakState {
     }
 
     # --- Scheduled tasks ---
-    $tsk = Get-ScriptAst 'SurfacePro5-Tasks.ps1'
+    $tsk = Get-ScriptAst 'LeanWin-Tasks.ps1'
     $bk = Read-JsonFile 'tasks-backup.json'
     $applied.Tasks = $null -ne $bk
     $inBackup = @(@($bk) | Where-Object { $_ } | ForEach-Object { "$($_.Path)$($_.Name)" })
@@ -456,7 +456,7 @@ function Get-TweakState {
     }
 
     # --- Policies ---
-    $pol = Get-ScriptAst 'SurfacePro5-Policies.ps1'
+    $pol = Get-ScriptAst 'LeanWin-Policies.ps1'
     $bk = Read-JsonFile 'policies-backup.json'
     $applied.Policies = $null -ne $bk
     $inBackup = @(@($bk.Entries) | Where-Object { $_ } | ForEach-Object { "$($_.Path)\$($_.Name)" })
@@ -483,7 +483,7 @@ function Get-TweakState {
     }
 
     # --- Power (what the script set, from its backup) ---
-    $pow = Get-ScriptAst 'SurfacePro5-Power.ps1'
+    $pow = Get-ScriptAst 'LeanWin-Power.ps1'
     $powerKeys = @{}
     if ($pow) { foreach ($e in (Get-ScriptHashtable $pow 'PowerKeys')) { $powerKeys[$e.Key] = [string]$e.Value } }
     $bk = Read-JsonFile 'power-backup.json'
@@ -509,7 +509,7 @@ function Get-TweakState {
     }
 
     # --- Apps ---
-    $app = Get-ScriptAst 'SurfacePro5-Apps.ps1'
+    $app = Get-ScriptAst 'LeanWin-Apps.ps1'
     $log = Read-JsonFile 'apps-removed.json'
     $applied.Apps = $null -ne $log
     $removed = @{}; foreach ($l in @($log)) { if ($l) { $removed[[string]$l.Name] = $l } }
@@ -596,7 +596,7 @@ $CheckState.PowerNow = $tweak.PowerNow
 
 Write-Section 'Tweak state (current value vs what the scripts set)'
 foreach ($script in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
-    if (-not (Test-Path (Join-Path $PSScriptRoot "SurfacePro5-$script.ps1"))) { Write-Line "  ${script}: SurfacePro5-$script.ps1 not found next to this script" 'Yellow'; continue }
+    if (-not (Test-Path (Join-Path $PSScriptRoot "LeanWin-$script.ps1"))) { Write-Line "  ${script}: LeanWin-$script.ps1 not found next to this script" 'Yellow'; continue }
     if (-not $tweak.Applied[$script]) { Write-Line "  ${script}: not applied (no backup file)"; continue }
     # Optional items count only if the script actually applied them.
     $mine = @($tweak.Rows | Where-Object { $_.Script -eq $script -and (-not $_.Optional -or $_.Applied) })
@@ -605,7 +605,7 @@ foreach ($script in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
         Write-Line "  Power: backup is for scheme $($pb.Scheme), but $scheme is active - values below are for the active one" 'Yellow'
     }
     if ($script -eq 'Power' -and @($mine | Where-Object { $_.Status -eq 'notarget' }).Count) {
-        Write-Line '  Power: backup is from an older version without targets - run SurfacePro5-Power.ps1 once more.' 'Yellow'
+        Write-Line '  Power: backup is from an older version without targets - run LeanWin-Power.ps1 once more.' 'Yellow'
     }
     Write-TweakResult $script $mine
     if ($script -eq 'Apps') {
@@ -652,7 +652,7 @@ if ($Reports) {
     Write-Line "  $desk\battery.html"
     powercfg /sleepstudy /output "$desk\sleep.html" | Out-Null
     Write-Line "  $desk\sleep.html"
-    Write-Host '  energy trace, 60 s - leave the tablet idle...' -ForegroundColor DarkGray
+    Write-Host '  energy trace, 60 s - leave the device idle...' -ForegroundColor DarkGray
     powercfg /energy /duration 60 /output "$desk\energy.html" | Out-Null
     Write-Line "  $desk\energy.html"
 }

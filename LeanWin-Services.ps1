@@ -1,21 +1,20 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Service tuning for Surface Pro 5 (Windows 11) with backup and rollback.
+    Service tuning for Windows 11 with backup and rollback.
 
 .DESCRIPTION
-    Changes the startup type of services that are not needed on a Surface Pro 5
-    used with Type Cover, mouse and pen. Pen, touch, sensors, Bluetooth,
-    Windows Hello, camera, Wi-Fi, power, Defender and Windows Update are never touched.
-    The original startup types are saved to %ProgramData%\SurfaceTweaks\services-backup.json
+    Changes the startup type of services that a typical Windows 11 PC does not need.
+    Pen, touch, sensors, Bluetooth, Windows Hello, camera, Wi-Fi, power, Defender and Windows Update are never touched.
+    The original startup types are saved to %ProgramData%\LeanWin\services-backup.json
     before each change (the first value seen is kept) and can be restored with -Undo.
-    No restore point is created here: take one with SurfaceSnapshot.ps1 first.
+    No restore point is created here: take one with LeanWinSnapshot.ps1 first.
 
 .PARAMETER DryRun
     Show what would change without changing anything.
 
 .PARAMETER IncludeOptional
-    Also apply the optional list (SysMain, print spooler, location).
+    Also apply the optional list (SysMain, print spooler, location, NFC payments).
     Read the comments in $Optional first.
 
 .PARAMETER Exclude
@@ -28,12 +27,12 @@
     With -Undo: restore only these services (wildcards allowed); the rest stay in the backup.
 
 .EXAMPLE
-    .\SurfacePro5-Services.ps1 -DryRun
-    .\SurfacePro5-Services.ps1
-    .\SurfacePro5-Services.ps1 -IncludeOptional
-    .\SurfacePro5-Services.ps1 -Exclude SysMain, Spooler -IncludeOptional
-    .\SurfacePro5-Services.ps1 -Undo
-    .\SurfacePro5-Services.ps1 -Undo -Only XboxGipSvc
+    .\LeanWin-Services.ps1 -DryRun
+    .\LeanWin-Services.ps1
+    .\LeanWin-Services.ps1 -IncludeOptional
+    .\LeanWin-Services.ps1 -Exclude SysMain, Spooler -IncludeOptional
+    .\LeanWin-Services.ps1 -Undo
+    .\LeanWin-Services.ps1 -Undo -Only XboxGipSvc
 #>
 [CmdletBinding()]
 param(
@@ -45,7 +44,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$BackupDir  = Join-Path $env:ProgramData 'SurfaceTweaks'
+$BackupDir  = Join-Path $env:ProgramData 'LeanWin'
 $BackupFile = Join-Path $BackupDir 'services-backup.json'
 
 # ---------------------------------------------------------------------------
@@ -72,7 +71,7 @@ $Protected = @(
 )
 
 # ---------------------------------------------------------------------------
-# Core list: safe for this device.
+# Core list: safe on any Windows 11 PC.
 # ---------------------------------------------------------------------------
 $Core = [ordered]@{
     'DiagTrack'        = 'Disabled'  # Connected User Experiences and Telemetry
@@ -81,11 +80,9 @@ $Core = [ordered]@{
     'RetailDemo'       = 'Disabled'  # store demo mode
     'Fax'              = 'Disabled'
     'RemoteRegistry'   = 'Disabled'
-    'SEMgrSvc'         = 'Disabled'  # Payments and NFC (Surface Pro 5 has no NFC)
     'wisvc'            = 'Disabled'  # Windows Insider service (keep if you are an Insider)
     'WMPNetworkSvc'    = 'Disabled'  # Windows Media Player network sharing
     'WpcMonSvc'        = 'Disabled'  # Parental controls (keep if you use Family Safety)
-    'WalletService'    = 'Disabled'  # Wallet (no NFC payments on this device)
     'AJRouter'         = 'Disabled'  # AllJoyn router (IoT, absent on newer builds)
     'WerSvc'           = 'Disabled'  # Windows Error Reporting (also off by policy)
     'InventorySvc'     = 'Disabled'  # Inventory and Compatibility Appraisal (telemetry, newer builds)
@@ -106,6 +103,8 @@ $Optional = [ordered]@{
     'SysMain'        = 'Manual'    # prefetch; less background disk/CPU work, apps start slightly slower
     'Spooler'        = 'Manual'    # print spooler; printing will NOT work until started (net start spooler)
     'lfsvc'          = 'Disabled'  # location: breaks auto time zone, weather location, Find My Device
+    'SEMgrSvc'       = 'Disabled'  # Payments and NFC; keep if you pay by NFC tap on this PC
+    'WalletService'  = 'Disabled'  # Wallet (NFC payments)
 }
 
 # ---------------------------------------------------------------------------
@@ -211,5 +210,5 @@ foreach ($name in $plan.Keys) {
 
 if (-not $DryRun -and $backup.Count) {
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
-    Write-Host 'Done. Reboot to apply. Roll back with: .\SurfacePro5-Services.ps1 -Undo' -ForegroundColor Cyan
+    Write-Host 'Done. Reboot to apply. Roll back with: .\LeanWin-Services.ps1 -Undo' -ForegroundColor Cyan
 }
