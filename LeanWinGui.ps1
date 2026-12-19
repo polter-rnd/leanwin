@@ -615,7 +615,9 @@ function Update-Summaries {
 function Update-Preview {
     if ($script:Loading -or -not $script:State) { return }
     Update-Summaries
-    $ui.BgPanel.Visibility = if (@($Collections.Policies | Where-Object { $_.Key -eq $BgPolicyKey -and $_.Selected }).Count) { 'Visible' } else { 'Collapsed' }
+    $bg = @($Collections.Policies | Where-Object { $_.Key -eq $BgPolicyKey -and $_.Selected }).Count -gt 0
+    $ui.BgPanel.Visibility = if ($bg) { 'Visible' } else { 'Collapsed' }
+    $ui.BgHint.Visibility  = if ($bg) { 'Collapsed' } else { 'Visible' }
     $ctx = Get-PowerContext
     $pd = Get-PowerDiff $ctx.Opt $ctx.Now $ctx.AppliedKeys $ctx.HibernateFull
     $ui.GridPower.ItemsSource = $pd.Rows

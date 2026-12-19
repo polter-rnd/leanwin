@@ -182,6 +182,7 @@
               </ListBox>
             </DockPanel>
           </Border>
+          <TextBlock x:Name="BgHint" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Отметьте LetAppsRunInBackground, и здесь появится список Store-приложений, которым можно оставить фон."/>
           <DataGrid x:Name="GridPolicies">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
