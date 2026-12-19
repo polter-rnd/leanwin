@@ -619,6 +619,7 @@ function Update-Summaries {
 
 function Update-Preview {
     if ($script:Loading -or -not $script:State) { return }
+    $ui.TxtPlanSummary.ClearValue([System.Windows.Controls.TextBlock]::ForegroundProperty)
     Update-Summaries
     $ui.BgPanel.IsEnabled = @($Collections.Policies | Where-Object { $_.Key -eq $BgPolicyKey -and $_.Selected }).Count -gt 0
     if (-not $ui.BgPanel.IsEnabled) { $ui.BgPanel.IsExpanded = $false }
@@ -646,7 +647,7 @@ function Add-ItemHandler($Item) {
 }
 
 function Import-State {
-    if (-not (Test-Path $StateFile)) { Set-Status (T 'StatusNoState'); return }
+    if (-not (Test-Path $StateFile)) { throw (T 'StatusNoState') }
     $st = Get-Content $StateFile -Raw | ConvertFrom-Json
     $first = -not $script:State   # later refreshes keep the power options the user set
     $script:State = $st
@@ -754,7 +755,15 @@ $Timer.Add_Tick({
     Set-Busy $false
     if ($kind -eq 'state') {
         try { Import-State; Set-Status (T 'StatusReady') }
-        catch { Set-Status (T 'StatusStateError' $_.Exception.Message) }
+        catch {
+            # Short note next to Apply, where it is seen, details in the status line.
+            # With no state, Preview and Apply have nothing to run.
+            $script:State = $null
+            Set-Status (T 'StatusStateError' $_.Exception.Message)
+            $ui.TxtPlanSummary.Text = T 'PlanStateError'
+            $ui.TxtPlanSummary.Foreground = [System.Windows.Media.Brushes]::OrangeRed
+            $ui.TxtCommands.Text = ''
+        }
     } else {
         $res = switch ($code) { 0 { T 'ResOk' } 2 { T 'ResWarn' } default { T 'ResError' $code } }
         Set-Status (T 'StatusFinished' $res $script:LastLog)
