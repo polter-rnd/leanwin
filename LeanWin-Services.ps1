@@ -48,30 +48,9 @@ $BackupDir  = Join-Path $env:ProgramData 'LeanWin'
 $BackupFile = Join-Path $BackupDir 'services-backup.json'
 
 # ---------------------------------------------------------------------------
-# Never touched, even if added to the lists below by mistake.
-# ---------------------------------------------------------------------------
-$Protected = @(
-    'TabletInputService',                         # touch keyboard, handwriting, pen input
-    'SensorService', 'SensrSvc', 'SensorDataService', # auto-rotation, ambient light sensor
-    'bthserv', 'BTAGService', 'BthAvctpSvc',      # Bluetooth (mouse, pen button)
-    'DeviceAssociationService',                   # pairing of Bluetooth devices
-    'WbioSrvc',                                   # Windows Hello (face camera)
-    'FrameServer',                                # camera
-    'hidserv',                                    # HID buttons
-    'WlanSvc', 'Wcmsvc', 'NlaSvc',                # Wi-Fi and network
-    'Power', 'ShellHWDetection',
-    'Audiosrv', 'AudioEndpointBuilder',
-    'WinDefend', 'mpssvc', 'SecurityHealthService',
-    'wuauserv', 'UsoSvc', 'BITS', 'TrustedInstaller',
-    'StateRepository', 'TimeBrokerSvc', 'WSearch',
-    'DPS', 'WdiServiceHost', 'WdiSystemHost',     # diagnostics + SRUM (battery report / sleep study data)
-    'DusmSvc',                                    # data usage (needed for metered connections)
-    'DoSvc', 'WpnService', 'InstallService',      # update download, notifications, Store installs
-    'DmEnrollmentSvc', 'CDPSvc'
-)
-
-# ---------------------------------------------------------------------------
 # Core list: safe on any Windows 11 PC.
+# Deliberately never listed: pen/touch input, sensors, Bluetooth, Windows Hello, camera, Wi-Fi,
+# audio, Defender, Windows Update, diagnostics/SRUM (battery report and sleep study need them).
 # ---------------------------------------------------------------------------
 $Core = [ordered]@{
     'DiagTrack'        = 'Disabled'  # Connected User Experiences and Telemetry
@@ -190,7 +169,6 @@ if (Test-Path $BackupFile) {
 
 foreach ($name in $plan.Keys) {
     $target = $plan[$name]
-    if ($Protected -contains $name) { Write-Warning "$name is protected - skipped."; continue }
     if (Test-NameMatch $name $Exclude) { Write-Host "$name excluded - kept." -ForegroundColor DarkGray; continue }
 
     $current = Get-StartMode $name

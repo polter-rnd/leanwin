@@ -401,7 +401,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 | Службы | `.\LeanWin-Services.ps1 -Undo` |
 | Политика Windows Update | `.\LeanWin-Policies.ps1 -Undo -Only '*\WindowsUpdate\AU\AUOptions'` или снять галочку в GUI. Если значение задавали вручную: `Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name AUOptions` |
 | Приложения | Microsoft Store, поиск по названию. Список удалённого лежит в `C:\ProgramData\LeanWin\apps-removed.json` |
-| Всё разом, до базового снимка | `.\LeanWinSnapshot.ps1 -Mode Restore -Snapshot <имя> -ExactRegistry -DryRun`, затем без `-DryRun` |
+| Всё разом, до базового снимка | `.\LeanWinSnapshot.ps1 -Mode Restore -Snapshot <имя> -DryRun`, затем без `-DryRun` |
 | Если Windows не загружается | Среда восстановления → Восстановление системы → точка «LeanWin …-baseline» |
 
 Имена снимков показывает `.\LeanWinSnapshot.ps1 -Mode List`. Restore сначала сохраняет текущее состояние в снимок `pre-restore-*`, так что и сам откат можно отменить. Ненужные снимки удаляет `-Mode Remove -Snapshot <имя>`, вместе с их точкой восстановления.
@@ -445,7 +445,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEv
 
 ## Что не трогаем
 
-Эти компоненты нужны ноутбуку, планшету или безопасности, и скрипты пропускают их, даже если в списки что-то попадёт по ошибке:
+Эти компоненты нужны ноутбуку, планшету или безопасности, и скрипты их не трогают:
 
 | Компонент | Зачем оставлен |
 | --- | --- |

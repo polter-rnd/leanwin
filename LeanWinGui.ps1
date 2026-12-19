@@ -855,7 +855,6 @@ $ui.BtnSnapRestore.Add_Click({
     $sel = Get-SelectedSnapshots
     if ($sel.Count -ne 1) { Set-Status 'Для восстановления выберите ровно один снимок.'; return }
     $p = [ordered]@{ Mode = 'Restore'; Snapshot = $sel[0] }
-    if ($ui.SnapExact.IsChecked) { $p.ExactRegistry = $true }
     if ($ui.SnapDryRun.IsChecked) { $p.DryRun = $true }
     else {
         $r = [System.Windows.MessageBox]::Show("Восстановить состояние из снимка $($sel[0])?`nТекущее состояние сначала сохранится в снимок pre-restore-*.", 'LeanWin', 'YesNo', 'Question')

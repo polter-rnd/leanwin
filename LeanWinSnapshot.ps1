@@ -34,11 +34,6 @@
 .PARAMETER Before / After
     Compare: snapshot folders. Defaults: Before = oldest snapshot, After = a fresh snapshot of now.
 
-.PARAMETER ExactRegistry
-    Restore: for policy/autorun keys, delete the key before importing so values ADDED after
-    the snapshot are removed too (and keys created after the snapshot are deleted).
-    Without it, .reg files are merged: old values come back, new values stay.
-
 .PARAMETER DryRun
     Restore / Remove: only show what would be changed.
 
@@ -48,7 +43,6 @@
     .\LeanWinSnapshot.ps1 -Mode Compare -Before 20261125-1810-before-tweaks -After 20261126-0900-after-debloat
     .\LeanWinSnapshot.ps1 -Mode Restore
     .\LeanWinSnapshot.ps1 -Mode Restore -Snapshot 20261125-1810-before-tweaks -DryRun
-    .\LeanWinSnapshot.ps1 -Mode Restore -Snapshot 20261125-1810-before-tweaks -ExactRegistry
     .\LeanWinSnapshot.ps1 -Mode List
     .\LeanWinSnapshot.ps1 -Mode Remove
     .\LeanWinSnapshot.ps1 -Mode Remove -Snapshot 20261125-1810-before-tweaks -DryRun
@@ -63,7 +57,6 @@ param(
     [string]$Snapshot,
     [string]$Before,
     [string]$After,
-    [switch]$ExactRegistry,
     [switch]$All,
     [switch]$Force,
     [switch]$DryRun
@@ -104,13 +97,12 @@ $RegKeys = @(
     'HKLM\SYSTEM\CurrentControlSet\Control\Power'
 )
 
-# Only these keys may be deleted and re-imported with -ExactRegistry.
-$ExactSafeKeys = @(
+# Keys LeanWin-Policies.ps1 writes to: Restore deletes and re-imports them, so values added after
+# the snapshot go away too. All other keys are merged (old values come back, new ones stay).
+$ExactKeys = @(
     'HKCU\Software\Policies'
     'HKLM\SOFTWARE\Policies'
     'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-    'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
-    'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 )
 
 # ---------------------------------------------------------------------------
@@ -403,7 +395,7 @@ function Restore-Snapshot([string]$Dir) {
     foreach ($row in Import-Csv "$Dir\registry-keys.csv") {
         $regKey = $row.Key
         $regFile = Join-Path "$Dir\registry" $row.File
-        $exact = $ExactRegistry -and ($ExactSafeKeys -contains $regKey)
+        $exact = $ExactKeys -contains $regKey
         if ($row.Existed -eq 'True') {
             if ($exact) {
                 Invoke-Step "Registry (exact): $regKey" {
@@ -423,7 +415,7 @@ function Restore-Snapshot([string]$Dir) {
                 if ($exact) {
                     Invoke-Step "Registry: deleted key created after snapshot: $regKey" { & reg.exe delete $regKey /f 2>&1 | Out-Null }
                 } else {
-                    Write-Warning "Key $regKey did not exist in the snapshot but exists now. Use -ExactRegistry to remove it."
+                    Write-Warning "Key $regKey did not exist in the snapshot but exists now - left as is."
                 }
             }
         }

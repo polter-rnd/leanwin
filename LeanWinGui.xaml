@@ -293,7 +293,6 @@
                 <Button x:Name="BtnSnapCompare" Content="Сравнить"/>
                 <Button x:Name="BtnSnapRestore" Content="Восстановить"/>
                 <CheckBox x:Name="SnapDryRun" Content="только показать (DryRun)" IsChecked="True" Margin="0,0,16,0"/>
-                <CheckBox x:Name="SnapExact" Content="ExactRegistry" Margin="0,0,16,0"/>
                 <Button x:Name="BtnSnapRemove" Content="Удалить выбранные" Margin="0"/>
               </StackPanel>
             </StackPanel>
