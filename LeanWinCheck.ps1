@@ -129,44 +129,45 @@ $CheckState.System = [ordered]@{
 # ---------------------------------------------------------------------------
 # Power settings
 # ---------------------------------------------------------------------------
-Write-Section 'Power: mode and settings (AC = plugged in, DC = battery; Tweak = DC unless marked)'
+Write-Section 'Power: mode and settings (AC = plugged in, DC = battery)'
 $scheme = Get-ActiveSchemeGuid
 Write-Line "  Active scheme: $scheme"
 $overlays = @{
     '961cc777-2547-4f9d-8174-7d86181b8a7a' = 'Best power efficiency'
     '00000000-0000-0000-0000-000000000000' = 'Balanced'
+    '3af9b8d9-7c97-431d-ad78-34a8bfea439f' = 'Better performance'
     'ded574b5-45a0-4f42-8737-46345c09c238' = 'Best performance'
 }
 $ps = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -ErrorAction SilentlyContinue
-# -MaxPerformanceOnAC applied = the power backup holds an AC value; then plugged in should be Best performance.
-$maxPerfAc = [bool](@((Read-JsonFile 'power-backup.json').Values | Where-Object { $_ -and $_.Side -eq 'AC' }).Count)
 foreach ($side in 'Dc', 'Ac') {
     $g = [string]$ps."ActiveOverlay${side}PowerScheme"
     if (-not $g) { $g = '00000000-0000-0000-0000-000000000000' }
     $name = if ($overlays.ContainsKey($g)) { $overlays[$g] } else { $g }
     $label = if ($side -eq 'Dc') { 'on battery' } else { 'plugged in' }
-    $want = if ($side -eq 'Dc') { 'Best power efficiency' } elseif ($maxPerfAc) { 'Best performance' } else { $null }
-    $color = if ($want -and $name -ne $want) { 'Yellow' } else { 'Gray' }
-    $hint = if ($want -and $name -ne $want) { " (want: $want; Settings > System > Power & battery > Power mode)" } else { '' }
-    Write-Line "  Power mode ${label}: $name$hint" $color
+    Write-Line "  Power mode ${label}: $name"
     if (-not $CheckState.PowerMode) { $CheckState.PowerMode = [ordered]@{} }
     $CheckState.PowerMode[$(if ($side -eq 'Dc') { 'Battery' } else { 'PluggedIn' })] = $name
 }
 
+$hib = Get-HibernateState
+$CheckState.Hibernate = $hib
+
+# Slow sections (power table, sleep diagnostics, hypervisor, startup, drivers) are skipped for -StateJson.
+if (-not $StateJson) {
 $checks = @(
-    @{ N = 'Turbo Boost (0 = off)';            Sub = 'SUB_PROCESSOR';   Set = 'PERFBOOSTMODE';   Want = 'DC 0 (on with -KeepTurbo); AC 2 with -MaxPerformanceOnAC' }
-    @{ N = 'EPP (0 perf .. 100 saving)';       Sub = 'SUB_PROCESSOR';   Set = 'PERFEPP';         Want = 'DC 75 with -KeepTurbo' }
-    @{ N = 'Energy saver threshold %';         Sub = 'SUB_ENERGYSAVER'; Set = 'ESBATTTHRESHOLD'; Want = 40 }
-    @{ N = 'PCIe ASPM (2 = max savings)';      Sub = 'SUB_PCIEXPRESS';  Set = 'ASPM';            Want = 2 }
-    @{ N = 'USB selective suspend (1 = on)';   Sub = '2a737441-1930-4402-8d77-b2bebba308a3'; Set = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'; Want = 1 }
-    @{ N = 'Wi-Fi power saving (3 = max)';     Sub = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1'; Set = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; Want = 3 }
-    @{ N = 'Intel graphics (2 = max battery)'; Sub = '44f3beca-a7c0-460e-9df2-bb8b99e0cba6'; Set = '3619c3f2-afb2-4afc-b0e9-e7fef372de36'; Want = 'DC 2; AC 0 with -MaxPerformanceOnAC' }
-    @{ N = 'Wake timers (0 = off)';            Sub = 'SUB_SLEEP';       Set = 'RTCWAKE';         Want = 0 }
-    @{ N = 'Hibernate after, s';               Sub = 'SUB_SLEEP';       Set = 'HIBERNATEIDLE';   Want = 3600 }
-    @{ N = 'Sleep after, s';                   Sub = 'SUB_SLEEP';       Set = 'STANDBYIDLE';     Want = $null }
-    @{ N = 'Screen off after, s';              Sub = 'SUB_VIDEO';       Set = 'VIDEOIDLE';       Want = $null }
-    @{ N = 'Lid action (1 sleep, 2 hib.)';     Sub = 'SUB_BUTTONS';     Set = 'LIDACTION';       Want = $null }
-    @{ N = 'Network in standby (0 = off)';     Sub = 'fea3413e-7e05-4911-9a71-700331f1c294'; Set = 'f15576e8-98b7-4186-b944-eafa664402d9'; Want = $null }
+    @{ N = 'Turbo Boost (0 = off)';            Sub = 'SUB_PROCESSOR';   Set = 'PERFBOOSTMODE' }
+    @{ N = 'EPP (0 perf .. 100 saving)';       Sub = 'SUB_PROCESSOR';   Set = 'PERFEPP' }
+    @{ N = 'Energy saver threshold %';         Sub = 'SUB_ENERGYSAVER'; Set = 'ESBATTTHRESHOLD' }
+    @{ N = 'PCIe ASPM (2 = max savings)';      Sub = 'SUB_PCIEXPRESS';  Set = 'ASPM' }
+    @{ N = 'USB selective suspend (1 = on)';   Sub = '2a737441-1930-4402-8d77-b2bebba308a3'; Set = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226' }
+    @{ N = 'Wi-Fi power saving (3 = max)';     Sub = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1'; Set = '12bbebe6-58d6-4636-95bb-3217ef867c1a' }
+    @{ N = 'Intel graphics (2 = max battery)'; Sub = '44f3beca-a7c0-460e-9df2-bb8b99e0cba6'; Set = '3619c3f2-afb2-4afc-b0e9-e7fef372de36' }
+    @{ N = 'Wake timers (0 = off)';            Sub = 'SUB_SLEEP';       Set = 'RTCWAKE' }
+    @{ N = 'Hibernate after, s';               Sub = 'SUB_SLEEP';       Set = 'HIBERNATEIDLE' }
+    @{ N = 'Sleep after, s';                   Sub = 'SUB_SLEEP';       Set = 'STANDBYIDLE' }
+    @{ N = 'Screen off after, s';              Sub = 'SUB_VIDEO';       Set = 'VIDEOIDLE' }
+    @{ N = 'Lid action (1 sleep, 2 hib.)';     Sub = 'SUB_BUTTONS';     Set = 'LIDACTION' }
+    @{ N = 'Network in standby (0 = off)';     Sub = 'fea3413e-7e05-4911-9a71-700331f1c294'; Set = 'f15576e8-98b7-4186-b944-eafa664402d9' }
 )
 $rows = foreach ($c in $checks) {
     $v = Get-AcDc $scheme $c.Sub $c.Set
@@ -174,7 +175,6 @@ $rows = foreach ($c in $checks) {
         Setting  = $c.N
         AC       = if ($v) { $v.Ac } else { 'n/a' }
         DC       = if ($v) { $v.Dc } else { 'n/a' }
-        Tweak    = if ($null -ne $c.Want) { $c.Want } else { '' }
     }
 }
 Write-Table $rows
@@ -182,11 +182,6 @@ $mw = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sched
 $wake = if ($mw -and $null -ne $mw.WakeUp) { $mw.WakeUp } else { '(not set = may wake)' }
 Write-Line "  Automatic maintenance WakeUp: $wake"
 
-$hib = Get-HibernateState
-$CheckState.Hibernate = $hib
-
-# Slow sections (sleep diagnostics, hypervisor, startup, drivers) are skipped for -StateJson.
-if (-not $StateJson) {
 # ---------------------------------------------------------------------------
 # Sleep
 # ---------------------------------------------------------------------------
@@ -315,7 +310,6 @@ Write-Line "  Windows Update AUOptions policy: $(if ($au -and $null -ne $au.AUOp
 $ap = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' -ErrorAction SilentlyContinue
 Write-Line "  LetAppsRunInBackground policy: $(if ($ap -and $null -ne $ap.LetAppsRunInBackground) { $ap.LetAppsRunInBackground } else { '(not set)' })"
 $CheckState.BackgroundApps = [ordered]@{
-    Policy = $(if ($ap) { $ap.LetAppsRunInBackground } else { $null })
     Allowed = @(if ($ap -and $ap.LetAppsRunInBackground_ForceAllowTheseApps) { $ap.LetAppsRunInBackground_ForceAllowTheseApps })
     # Was the exception list written by LeanWin-Policies.ps1 (so it can be undone)?
     InBackup = [bool](@((Read-JsonFile 'policies-backup.json').Entries) | Where-Object { $_ -and $_.Name -eq 'LetAppsRunInBackground_ForceAllowTheseApps' })
@@ -416,7 +410,7 @@ function New-TweakRow([string]$Script, [string]$Key, [string]$Item, [string]$Not
 }
 
 # Status: OK (on target), DIFFERENT (off target), absent (not on this system), present (app still
-# installed, never removed by the script), skipped (not applicable), notarget (old backup, no target),
+# installed, never removed by the script), skipped (not applicable),
 # protected (app the Apps script never removes).
 # Applied = the item is in that script's backup (or removal log), i.e. the script changed it.
 function Get-TweakState {
@@ -460,7 +454,6 @@ function Get-TweakState {
     $bk = Read-JsonFile 'policies-backup.json'
     $applied.Policies = $null -ne $bk
     $inBackup = @(@($bk.Entries) | Where-Object { $_ } | ForEach-Object { "$($_.Path)\$($_.Name)" })
-    $isInsider = [bool]($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds))
     if ($pol) {
         $calls = $pol.Ast.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'New-Policy' }, $true)
@@ -477,7 +470,7 @@ function Get-TweakState {
             $item = Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue
             $now = if ($item) { Format-StateValue $item.$name } else { '(not set)' }
             $exp = Format-StateValue $value
-            $status = if ($name -eq 'AllowTelemetry' -and $isInsider) { 'skipped' } elseif ($now -eq $exp) { 'OK' } else { 'DIFFERENT' }
+            $status = if ($name -eq 'AllowTelemetry' -and $CheckState.System.Insider) { 'skipped' } elseif ($now -eq $exp) { 'OK' } else { 'DIFFERENT' }
             $rows.Add((New-TweakRow 'Policies' $key $name $note $optional ($inBackup -contains $key) $now $exp $status))
         }
     }
@@ -491,11 +484,10 @@ function Get-TweakState {
     if ($bk) {
         foreach ($v in @($bk.Values)) {
             if (-not $v) { continue }
-            $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
-            $key = $powerKeys["$($v.Sub)/$($v.Setting)/$side"]; if (-not $key) { $key = "$($v.Sub)/$($v.Setting)/$side" }
+            $key = [string]$v.Key; $side = [string]$v.Side
             $cur = Get-AcDc $scheme $v.Sub $v.Setting
             $now = if ($cur) { if ($side -eq 'AC') { $cur.Ac } else { $cur.Dc } } else { $null }
-            $status = if ($null -eq $v.Target) { 'notarget' } elseif ($null -eq $now) { 'absent' } elseif ([int]$now -eq [int]$v.Target) { 'OK' } else { 'DIFFERENT' }
+            $status = if ($null -eq $now) { 'absent' } elseif ([int]$now -eq [int]$v.Target) { 'OK' } else { 'DIFFERENT' }
             $rows.Add((New-TweakRow 'Power' $key "$($v.Sub)/$($v.Setting) $side" '' $false $true $now $v.Target $status))
         }
         foreach ($r in @($bk.Registry)) {
@@ -503,7 +495,7 @@ function Get-TweakState {
             $key = $powerKeys["$($r.Path)|$($r.Name)"]; if (-not $key) { $key = "$($r.Path)\$($r.Name)" }
             $item = Get-ItemProperty -Path $r.Path -Name $r.Name -ErrorAction SilentlyContinue
             $now = if ($item) { $item.($r.Name) } else { $null }
-            $status = if ($null -eq $r.Target) { 'notarget' } elseif ($null -ne $now -and [int]$now -eq [int]$r.Target) { 'OK' } else { 'DIFFERENT' }
+            $status = if ($null -ne $now -and [int]$now -eq [int]$r.Target) { 'OK' } else { 'DIFFERENT' }
             $rows.Add((New-TweakRow 'Power' $key "$($r.Path)\$($r.Name)" '' $false $true $now $r.Target $status))
         }
     }
@@ -603,9 +595,6 @@ foreach ($script in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
     $pb = if ($script -eq 'Power') { Read-JsonFile 'power-backup.json' } else { $null }
     if ($pb -and $pb.Scheme -and $pb.Scheme -ne $scheme) {
         Write-Line "  Power: backup is for scheme $($pb.Scheme), but $scheme is active - values below are for the active one" 'Yellow'
-    }
-    if ($script -eq 'Power' -and @($mine | Where-Object { $_.Status -eq 'notarget' }).Count) {
-        Write-Line '  Power: backup is from an older version without targets - run LeanWin-Power.ps1 once more.' 'Yellow'
     }
     Write-TweakResult $script $mine
     if ($script -eq 'Apps') {

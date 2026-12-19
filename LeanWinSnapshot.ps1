@@ -139,27 +139,6 @@ function Set-StartMode([string]$Name, [string]$ModeName) {
     if ($LASTEXITCODE -ne 0) { throw "sc.exe: $out" }
 }
 
-# Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
-# COM API: Get-ScheduledTask costs about 1.5 s per call on slow hardware (a restore checks hundreds).
-$script:TaskService = $null
-try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
-function Get-TaskState([string]$Path, [string]$Name) {
-    if ($script:TaskService) {
-        try {
-            $folderPath = $Path.TrimEnd('\'); if (-not $folderPath) { $folderPath = '\' }
-            switch ($script:TaskService.GetFolder($folderPath).GetTask($Name).State) {
-                1 { return 'Disabled' } 2 { return 'Queued' } 3 { return 'Ready' } 4 { return 'Running' } default { return 'Unknown' }
-            }
-        } catch {
-            # 0x80070002 / 0x80070003: task or folder not found. Anything else (e.g. access denied): ask the cmdlet.
-            if ($_.Exception.HResult -in -2147024894, -2147024893) { return $null }
-        }
-    }
-    $task = Get-ScheduledTask -TaskPath $Path -TaskName $Name -ErrorAction SilentlyContinue
-    if ($task) { return "$($task.State)" }
-    return $null
-}
-
 function Invoke-Step([string]$StepText, [scriptblock]$StepAction) {
     if ($DryRun) { Write-Host "[DryRun] $StepText" -ForegroundColor Yellow; return }
     try {
@@ -281,10 +260,8 @@ function Save-Snapshot([string]$Name, [bool]$RestorePoint = $true) {
     $guid = Get-ActiveSchemeGuid
     Set-Content -Path "$dir\power-active-guid.txt" -Value $guid -Encoding UTF8
     powercfg /export "$dir\power-scheme.pow" $guid | Out-Null
-    powercfg /qh $guid | Set-Content -Path "$dir\power-settings-raw.txt" -Encoding UTF8
     Get-PowerSettingsTable $guid | Set-Content -Path "$dir\power-settings-table.txt" -Encoding UTF8
     powercfg /a | Set-Content -Path "$dir\power-sleepstates.txt" -Encoding UTF8
-    powercfg /devicequery wake_armed | Set-Content -Path "$dir\power-wake-armed.txt" -Encoding UTF8
     Write-Host '  power scheme' -ForegroundColor Gray
 
     # Services
@@ -405,9 +382,11 @@ function Restore-Snapshot([string]$Dir) {
         Invoke-Step "Service ${svcName}: $cur -> $svcTarget" { Set-StartMode $svcName $svcTarget }
     }
 
-    # Scheduled tasks
+    # Scheduled tasks (one listing: per-task lookups are slow)
+    $taskNow = @{}
+    Get-ScheduledTask -ErrorAction SilentlyContinue | ForEach-Object { $taskNow[$_.TaskPath + $_.TaskName] = "$($_.State)" }
     foreach ($row in Import-Csv "$Dir\tasks.csv") {
-        $state = Get-TaskState $row.TaskPath $row.TaskName
+        $state = $taskNow[$row.TaskPath + $row.TaskName]
         if (-not $state) { continue }
         $wasEnabled = $row.Enabled -eq 'True'
         $isEnabled = $state -ne 'Disabled'

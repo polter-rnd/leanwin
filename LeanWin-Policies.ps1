@@ -20,7 +20,7 @@
     Show what would change without changing anything.
 
 .PARAMETER IncludeOptional
-    Also apply the whole optional list (read the notes in $OptionalList first).
+    Also apply the whole optional list (read the notes in $Optional first).
 
 .PARAMETER OptionalItem
     Apply only the named optional items: LetAppsRunInBackground, AUOptions, DisableFileSyncNGSC,
@@ -232,7 +232,7 @@ $Core = @(
 # ---------------------------------------------------------------------------
 # Optional list (-IncludeOptional or -OptionalItem): each item has a trade-off.
 # ---------------------------------------------------------------------------
-$OptionalList = @(
+$Optional = @(
     # Store apps cannot run in the background: Phone Link, WhatsApp, Mail/Calendar, new Teams,
     # Spotify (Store) etc. will NOT show notifications or sync until opened. Desktop apps are unaffected.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground' 2 'Store apps: background execution denied'
@@ -330,7 +330,7 @@ if ($Undo) {
         $v = $backup.Entries[$id]
         if ($Only -and -not (Test-NameMatch "$($v.Path)\$($v.Name)" $Only)) { $remaining[$id] = $v; continue }
         if ($v.Existed) {
-            $kind = if ($v.Kind) { [string]$v.Kind } else { 'DWord' }   # backups from older versions have no Kind
+            $kind = [string]$v.Kind
             $shown = Format-Value $v.OldValue
             if ($DryRun) { Write-Host "[DryRun] $($v.Path)\$($v.Name) -> $shown ($kind)" -ForegroundColor Yellow; continue }
             try {
@@ -379,8 +379,8 @@ if ($Undo) {
 # Apply
 # ---------------------------------------------------------------------------
 $plan = @($Core)
-if ($IncludeOptional) { $plan += $OptionalList }
-elseif ($OptionalItem) { $plan += @($OptionalList | Where-Object { $OptionalItem -contains $_.Name }) }
+if ($IncludeOptional) { $plan += $Optional }
+elseif ($OptionalItem) { $plan += @($Optional | Where-Object { $OptionalItem -contains $_.Name }) }
 
 if ($AllowBackgroundApps) {
     if ($plan | Where-Object { $_.Name -eq 'LetAppsRunInBackground' }) {
@@ -394,10 +394,8 @@ if ($AllowBackgroundApps) {
 $backup = Read-Backup
 
 # Windows Insider builds require Optional diagnostic data; Required-only stops new flights.
-$insider = $false
 $selfHost = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\WindowsSelfHost\Applicability' -ErrorAction SilentlyContinue
-if ($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds)) { $insider = $true }
-if ($insider) {
+if ($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds)) {
     Write-Warning "Windows Insider detected (channel: $($selfHost.BranchName)). AllowTelemetry is skipped, otherwise Insider builds stop arriving."
     $plan = @($plan | Where-Object { $_.Name -ne 'AllowTelemetry' })
 }

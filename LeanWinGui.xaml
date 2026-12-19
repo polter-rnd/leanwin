@@ -88,7 +88,7 @@
       </DockPanel>
     </Border>
 
-    <TabControl x:Name="Tabs" Grid.Row="1" Padding="10">
+    <TabControl Grid.Row="1" Padding="10">
 
       <!-- Services -->
       <TabItem Header="Службы">
@@ -163,7 +163,7 @@
               <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Работает, только если в таблице выше отмечен пункт LetAppsRunInBackground. Отмеченным приложениям фон разрешён (уведомления, синхронизация)."/>
               <ListBox x:Name="ListBgApps" Height="130">
                 <ListBox.ItemTemplate>
-                  <DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Content="{Binding Label}" Margin="0,2"/></DataTemplate>
+                  <DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Content="{Binding Item}" Margin="0,2"/></DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
             </DockPanel>
@@ -191,7 +191,6 @@
           <StackPanel>
             <TextBlock Style="{StaticResource Hint}" Text="Всё, кроме блока «От сети», действует только при работе от батареи. Снятая галочка у уже применённой настройки вернёт её исходное значение."/>
             <TextBlock x:Name="PwHibernateHint" Foreground="#B25E00" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
-            <TextBlock x:Name="PwModeHint" Foreground="#B25E00" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>

@@ -128,12 +128,6 @@ $PowerKeys = @{
     'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance|WakeUp' = 'MaintenanceWake'
 }
 
-function Get-PowerKey([string]$Sub, [string]$Setting, [string]$Side) {
-    $k = $PowerKeys["$Sub/$Setting/$Side"]
-    if ($k) { return $k }
-    return "$Sub/$Setting/$Side"
-}
-
 function Test-NameMatch([string]$Name, [string[]]$Patterns) {
     foreach ($p in @($Patterns)) { if ($p -and $Name -like $p) { return $true } }
     return $false
@@ -141,7 +135,7 @@ function Test-NameMatch([string]$Name, [string[]]$Patterns) {
 
 # Side: DC = on battery, AC = plugged in.
 function New-PowerSetting([string]$Sub, [string]$Setting, [string]$Side, [int]$Value, [string]$Note, [switch]$NeedsHibernate) {
-    [pscustomobject]@{ Key = (Get-PowerKey $Sub $Setting $Side); Sub = $Sub; Setting = $Setting; Side = $Side; Value = $Value; Note = $Note; NeedsHibernate = [bool]$NeedsHibernate }
+    [pscustomobject]@{ Key = $PowerKeys["$Sub/$Setting/$Side"]; Sub = $Sub; Setting = $Setting; Side = $Side; Value = $Value; Note = $Note; NeedsHibernate = [bool]$NeedsHibernate }
 }
 
 $Settings = @(
@@ -197,20 +191,6 @@ function Set-PowerIndex([string]$Scheme, [string]$Sub, [string]$Setting, [string
     if ($LASTEXITCODE -ne 0) { throw "powercfg failed for ${Sub}/${Setting} ${Side}: $out" }
 }
 
-# Backup id; DC keeps the old "Sub/Setting" form so backups from earlier versions still match.
-function Get-SettingId([string]$Sub, [string]$Setting, [string]$Side) {
-    if ($Side -eq 'AC') { "$Sub/$Setting/AC" } else { "$Sub/$Setting" }
-}
-
-# Entries from earlier versions have only OldDc and no Side/Target.
-# Target = the value this script last set (LeanWinCheck.ps1 compares against it).
-function ConvertFrom-BackupEntry($v) {
-    $side = if ($v.Side) { [string]$v.Side } else { 'DC' }
-    $old  = if ($null -ne $v.Old) { $v.Old } else { $v.OldDc }
-    $target = if ($null -ne $v.Target) { [int]$v.Target } else { $null }
-    [pscustomobject]@{ Key = (Get-PowerKey $v.Sub $v.Setting $side); Sub = $v.Sub; Setting = $v.Setting; Side = $side; Old = [int]$old; Target = $target }
-}
-
 # 'full', 'reduced' or 'off'. HiberFileType: 1 = reduced (fast startup only), 2 = full.
 function Get-HibernateState {
     $p = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -ErrorAction SilentlyContinue
@@ -245,9 +225,8 @@ if ($Undo) {
     $failed = 0
     $keepValues = New-Object System.Collections.Generic.List[object]   # not selected by -Only, or failed
     $keepRegistry = New-Object System.Collections.Generic.List[object]
-    foreach ($raw in @($saved.Values)) {
-        if (-not $raw) { continue }
-        $v = ConvertFrom-BackupEntry $raw
+    foreach ($v in @($saved.Values)) {
+        if (-not $v) { continue }
         if ($Only -and -not (Test-NameMatch $v.Key $Only)) { $keepValues.Add($v); continue }
         if ($DryRun) { Write-Host "[DryRun] $($v.Key) ($($v.Sub)/$($v.Setting) $($v.Side)) -> $($v.Old)" -ForegroundColor Yellow; continue }
         try {
@@ -294,7 +273,8 @@ $scheme = Get-ActiveSchemeGuid
 if (-not $scheme) { throw 'Could not read the active power scheme.' }
 Write-Host "Active scheme: $scheme" -ForegroundColor Cyan
 
-# Keep the ORIGINAL values from the first run.
+# Keep the ORIGINAL values from the first run. Backup entries are keyed by $PowerKeys names;
+# Target = the value this script last set (LeanWinCheck.ps1 compares against it).
 $backup = [ordered]@{}
 $regBackup = [ordered]@{}
 if (Test-Path $BackupFile) {
@@ -303,18 +283,13 @@ if (Test-Path $BackupFile) {
         Write-Warning "Backup was made for scheme $($saved.Scheme), active is $scheme. Run -Undo first or switch back."
         return
     }
-    foreach ($raw in @($saved.Values)) {
-        if (-not $raw) { continue }
-        $v = ConvertFrom-BackupEntry $raw
-        $backup[(Get-SettingId $v.Sub $v.Setting $v.Side)] = $v
-    }
+    foreach ($v in @($saved.Values)) { if ($v) { $backup[$v.Key] = $v } }
     foreach ($r in @($saved.Registry)) { if ($r) { $regBackup["$($r.Path)|$($r.Name)"] = $r } }
 }
 
 # -KeepTurbo after a run that disabled Turbo: put the original boost mode back.
-$turboId = 'SUB_PROCESSOR/PERFBOOSTMODE'
-if ($KeepTurbo -and $backup.Contains($turboId)) {
-    $Settings = @(New-PowerSetting 'SUB_PROCESSOR' 'PERFBOOSTMODE' DC $backup[$turboId].Old 'Turbo Boost on battery: original value restored') + $Settings
+if ($KeepTurbo -and $backup.Contains('TurboDC')) {
+    $Settings = @(New-PowerSetting 'SUB_PROCESSOR' 'PERFBOOSTMODE' DC $backup['TurboDC'].Old 'Turbo Boost on battery: original value restored') + $Settings
 }
 
 $hib = Get-HibernateState
@@ -331,7 +306,7 @@ $RegSettings = @($RegSettings | Where-Object { -not (Test-NameMatch $_.Key $Excl
 
 $changed = $false
 foreach ($s in $Settings) {
-    $id = Get-SettingId $s.Sub $s.Setting $s.Side
+    $id = $s.Key
     $label = "$($s.Key) ($($s.Sub)/$($s.Setting) $($s.Side))"
     $current = Get-PowerIndex $scheme $s.Sub $s.Setting $s.Side
     if ($null -eq $current) { Write-Warning "$label is not available on this system - skipped."; continue }
