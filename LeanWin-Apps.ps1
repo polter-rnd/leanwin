@@ -14,8 +14,7 @@
     Apps in $Core or $Optional are never protected.
 
     No automatic undo: reinstall removed apps from Microsoft Store.
-    Removed packages are logged to %ProgramData%\LeanWin\apps-removed.json
-    (LeanWinSnapshot.ps1 -Mode Compare shows them).
+    Removed packages are logged to %ProgramData%\LeanWin\apps-removed.json.
 
 .PARAMETER IncludeOptional
     Also remove the optional list (read the notes in $Optional first).

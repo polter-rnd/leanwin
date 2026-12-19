@@ -10,7 +10,8 @@
     Delivery Optimization peering, Start menu web suggestions, indexing on battery,
     Store auto-updates, and per-user tips/suggestions/promoted apps.
     Pen, touch and Windows Hello are not touched. Windows Update and Defender keep working:
-    Defender only stops uploading sample files; only the optional AUOptions changes updates.
+    Defender only stops uploading sample files. Optional items change more (AUOptions: updates,
+    LowCpuPriority: Defender scans, memory integrity).
 
     The original state of each value is saved before the first change to
     %ProgramData%\LeanWin\policies-backup.json and restored with -Undo.

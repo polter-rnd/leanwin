@@ -402,13 +402,19 @@ function Restore-Snapshot([string]$Dir) {
         if ($row.Existed -eq 'True') {
             if ($exact) {
                 Invoke-Step "Registry (exact): $regKey" {
+                    # Delete only a key the pre-restore snapshot saved, so a failed import can be undone.
+                    $preFile = Join-Path "$pre\registry" $row.File
+                    & reg.exe query $regKey 2>&1 | Out-Null
+                    $hadKey = $LASTEXITCODE -eq 0
+                    if ($hadKey -and -not (Test-Path $preFile)) { throw 'current key was not saved first; left as is' }
                     & reg.exe delete $regKey /f 2>&1 | Out-Null
                     & reg.exe import $regFile 2>&1 | Out-Null
                     if ($LASTEXITCODE -ne 0) {
-                        # Put back the key from the pre-restore export.
-                        $preFile = Join-Path "$pre\registry" $row.File
-                        if ($pre -and (Test-Path $preFile)) { & reg.exe import $preFile 2>&1 | Out-Null }
-                        throw 'reg import failed; key put back as before the restore'
+                        if ($hadKey) {
+                            & reg.exe import $preFile 2>&1 | Out-Null
+                            if ($LASTEXITCODE -ne 0) { throw "reg import failed; put the key back by hand: reg import `"$preFile`"" }
+                        }
+                        throw 'reg import failed; key left as before the restore'
                     }
                 }
             } else {
@@ -519,7 +525,7 @@ function Show-Snapshots {
 function Confirm-Removal([string[]]$Names) {
     if ($Force -or $DryRun) { return $true }
     Write-Host 'Will be deleted (folder + restore point + restored power scheme):' -ForegroundColor Yellow
-    $Names | ForEach-Object { "  $_" }
+    $Names | ForEach-Object { Write-Host "  $_" }
     (Read-Host 'Type YES to continue') -ceq 'YES'
 }
 

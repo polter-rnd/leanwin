@@ -7,7 +7,7 @@
     Changes nothing. Prints a report and saves it to
     %ProgramData%\LeanWin\check-<timestamp>.txt:
       - Windows build, Insider or not
-      - power mode and the on-battery values LeanWin-Power.ps1 sets
+      - power mode and the values LeanWin-Power.ps1 sets
       - sleep: sleep states, hibernation type, power requests, wake timers, wake devices
       - hypervisor: Hyper-V / WSL / VM Platform / Sandbox, VBS, memory integrity
       - startup: Run keys (enabled or not), startup folders, third-party logon/boot

@@ -110,13 +110,13 @@
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Служба" Binding="{Binding Item}" Width="190" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="130" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Нужно" Binding="{Binding Expected}" Width="100" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120" IsReadOnly="True" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="160" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Служба" Binding="{Binding Item}" Width="190" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="130" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Нужно" Binding="{Binding Expected}" Width="100" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="160" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
@@ -141,11 +141,11 @@
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Задача" Binding="{Binding Item}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="1.5*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="100" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120" IsReadOnly="True" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="160" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Задача" Binding="{Binding Item}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="1.5*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="100" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="160" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
@@ -183,13 +183,13 @@
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Значение" Binding="{Binding Item}" Width="1.2*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="90" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Нужно" Binding="{Binding Expected}" Width="70" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="110" IsReadOnly="True" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="150" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Значение" Binding="{Binding Item}" Width="1.2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="90" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Нужно" Binding="{Binding Expected}" Width="70" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="110" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="150" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
@@ -245,7 +245,7 @@
               </StackPanel>
             </Grid>
             <TextBlock FontWeight="SemiBold" Text="Текущие значения" Margin="0,14,0,6"/>
-            <DataGrid x:Name="GridPower" IsReadOnly="True" MaxHeight="420">
+            <DataGrid x:Name="GridPower" MaxHeight="420">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Настройка" Binding="{Binding Label}" Width="2*" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="Ключ" Binding="{Binding Key}" Width="130" ElementStyle="{StaticResource Cell}"/>
@@ -279,12 +279,12 @@
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Пакет" Binding="{Binding Item}" Width="1.3*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="160" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="110" IsReadOnly="True" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="170" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Пакет" Binding="{Binding Item}" Width="1.3*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="160" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="110" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="170" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
@@ -310,7 +310,7 @@
               </StackPanel>
             </StackPanel>
           </Border>
-          <DataGrid x:Name="GridSnapshots" IsReadOnly="True" SelectionMode="Extended">
+          <DataGrid x:Name="GridSnapshots" SelectionMode="Extended">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Снимок" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="Дата" Binding="{Binding Date}" Width="170" ElementStyle="{StaticResource Cell}"/>
@@ -347,7 +347,7 @@
           <TextBlock x:Name="TxtPlanSummary" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
         </DockPanel>
         <TextBlock x:Name="TxtStatus" DockPanel.Dock="Bottom" Foreground="#444" TextWrapping="Wrap" Margin="0,6,0,0"/>
-        <TextBox x:Name="TxtCommands" Height="110" IsReadOnly="True" FontFamily="Consolas" FontSize="13"
+        <TextBox x:Name="TxtCommands" Height="110" FontFamily="Consolas" FontSize="13"
                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" VerticalContentAlignment="Top"/>
       </DockPanel>
     </Border>
