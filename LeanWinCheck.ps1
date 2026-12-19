@@ -7,29 +7,26 @@
     Changes nothing. Prints a report and saves it to
     %ProgramData%\LeanWin\check-<timestamp>.txt:
       - Windows build, Insider or not
-      - power mode (overlay) and the on-battery values the LeanWin-Power.ps1 tweaks set
-      - sleep: available sleep states, hibernation file type, active power requests,
-        wake timers, devices allowed to wake the PC
-      - hypervisor: Hyper-V / WSL / VM Platform / Sandbox, VBS and memory integrity
-      - startup: Run keys (with their enabled/disabled state), startup folders,
-        third-party logon/boot tasks, third-party auto-start services
-      - firmware and drivers: UEFI version, firmware, Wi-Fi, Bluetooth, graphics
-      - which LeanWin scripts were applied (backup files), Windows Update and
-        background-app policies
-      - tweak state: every service, task, policy, power value and app from the scripts'
-        own lists, current value vs target (lists are read from the .ps1 files in the same
-        folder, never executed); shows what a Windows update has reset
-      - top processes by CPU over -CpuSeconds (screen on, apps closed gives the best picture)
+      - power mode and the on-battery values LeanWin-Power.ps1 sets
+      - sleep: sleep states, hibernation type, power requests, wake timers, wake devices
+      - hypervisor: Hyper-V / WSL / VM Platform / Sandbox, VBS, memory integrity
+      - startup: Run keys (enabled or not), startup folders, third-party logon/boot
+        tasks and auto-start services
+      - firmware and drivers: UEFI, firmware, Wi-Fi, Bluetooth, graphics
+      - which LeanWin scripts were applied, Windows Update and background-app policies
+      - tweak state: each item in the scripts' lists, current value vs target (lists are
+        parsed from the .ps1 files in this folder, never run); shows what an update reset
+      - top processes by CPU over -CpuSeconds (best with screen on, apps closed)
 
 .PARAMETER CpuSeconds
-    How long to sample CPU usage per process (default 30, 0 to skip).
+    Seconds to sample CPU per process (default 30, 0 = skip).
 
 .PARAMETER Reports
-    Also create battery, sleep study and energy (60 s) HTML reports on the Desktop.
+    Also save battery, sleep study and energy (60 s) HTML reports to the Desktop.
 
 .PARAMETER StateJson
-    For the GUI: run only the quick sections (system, power mode, hibernation, background apps, tweak state)
-    without console output and write them as JSON to this path.
+    For the GUI: run only the quick sections (system, power mode, hibernation, background apps,
+    tweak state), print nothing, and write them as JSON to this path.
 
 .EXAMPLE
     .\LeanWinCheck.ps1
@@ -152,7 +149,7 @@ foreach ($side in 'Dc', 'Ac') {
 $hib = Get-HibernateState
 $CheckState.Hibernate = $hib
 
-# Slow sections (power table, sleep diagnostics, hypervisor, startup, drivers) are skipped for -StateJson.
+# -StateJson skips the slow sections below.
 if (-not $StateJson) {
 $checks = @(
     @{ N = 'Turbo Boost (0 = off)';            Sub = 'SUB_PROCESSOR';   Set = 'PERFBOOSTMODE' }
@@ -189,7 +186,7 @@ Write-Section 'Sleep'
 Write-Line "  Hibernation: $hib" $(if ($hib -ne 'full') { 'Yellow' } else { 'Gray' })
 Write-Line '  -- powercfg /a'
 Write-Native (powercfg /a)
-Write-Line '  -- powercfg /requests (anything listed here keeps the PC or display awake)'
+Write-Line '  -- powercfg /requests (anything listed keeps the PC or screen awake)'
 Write-Native (powercfg /requests)
 Write-Line '  -- powercfg /waketimers'
 Write-Native (powercfg /waketimers)
@@ -206,7 +203,7 @@ $feats = @(Get-WindowsOptionalFeature -Online -ErrorAction SilentlyContinue |
     Where-Object { $featNames -contains $_.FeatureName -and "$($_.State)" -eq 'Enabled' })
 if ($feats.Count) {
     foreach ($f in $feats) { Write-Line "  Enabled: $($f.FeatureName)" 'Yellow' }
-    Write-Line '  If you do not use them: Disable-WindowsOptionalFeature -Online -FeatureName <name> (the hypervisor then stops running).'
+    Write-Line '  If unused: Disable-WindowsOptionalFeature -Online -FeatureName <name> (stops the hypervisor).'
 } else {
     Write-Line '  Hyper-V / WSL / VM Platform / Sandbox: not enabled'
 }
@@ -218,7 +215,7 @@ if ($dg) {
     $svc = @($dg.SecurityServicesRunning)
     $hvci = if ($svc -contains 2) { 'running' } else { 'off' }
     Write-Line "  VBS: $vbs; memory integrity (HVCI): $hvci"
-    Write-Line '  (VBS/HVCI cost a little performance and battery; turning them off weakens protection - not recommended.)'
+    Write-Line '  (VBS/HVCI cost a little battery; turning them off weakens security - not recommended.)'
 }
 
 # ---------------------------------------------------------------------------
@@ -289,7 +286,7 @@ $drvRows = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue |
         [pscustomobject]@{ Class = $_.DeviceClass; Device = $_.DeviceName; Version = $_.DriverVersion; Date = $date }
     }
 Write-Table $drvRows
-Write-Line '  Newest firmware/drivers: Windows Update (optional updates) or the manufacturer support site.'
+Write-Line '  Newer firmware/drivers: Windows Update > Optional updates, or the manufacturer site.'
 }   # end of slow sections
 
 # ---------------------------------------------------------------------------
@@ -319,8 +316,7 @@ if ($ap -and $ap.LetAppsRunInBackground_ForceAllowTheseApps) {
 }
 
 # ---------------------------------------------------------------------------
-# Tweak state: every item from the scripts' own lists, current value vs target.
-# The lists are read from the .ps1 files next to this one (parsed, never executed).
+# Tweak state: items from the scripts' lists (parsed, never run), current value vs target.
 # ---------------------------------------------------------------------------
 function Get-ScriptAst([string]$Name) {
     $path = Join-Path $PSScriptRoot $Name
@@ -368,8 +364,8 @@ function Get-ScriptHashtable($Parsed, [string]$Var) {
     return ,(New-Object System.Collections.Generic.List[object])
 }
 
-# Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
-# COM API: Get-ScheduledTask costs about 1.5 s per call on slow hardware (31 tasks = 45+ s).
+# Task state ('Disabled', 'Ready', ...) or $null if missing. COM API for speed:
+# Get-ScheduledTask takes about 1.5 s per call on slow hardware.
 $script:TaskService = $null
 try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
 function Get-TaskState([string]$Path, [string]$Name) {
@@ -380,7 +376,7 @@ function Get-TaskState([string]$Path, [string]$Name) {
                 1 { return 'Disabled' } 2 { return 'Queued' } 3 { return 'Ready' } 4 { return 'Running' } default { return 'Unknown' }
             }
         } catch {
-            # 0x80070002 / 0x80070003: task or folder not found. Anything else (e.g. access denied): ask the cmdlet.
+            # 0x80070002 / 0x80070003 = not found. Other errors (e.g. access denied): fall back to the cmdlet.
             if ($_.Exception.HResult -in -2147024894, -2147024893) { return $null }
         }
     }
@@ -409,10 +405,9 @@ function New-TweakRow([string]$Script, [string]$Key, [string]$Item, [string]$Not
     }
 }
 
-# Status: OK (on target), DIFFERENT (off target), absent (not on this system), present (app still
-# installed, never removed by the script), skipped (not applicable),
-# protected (app the Apps script never removes).
-# Applied = the item is in that script's backup (or removal log), i.e. the script changed it.
+# Status: OK on target, DIFFERENT off target, absent not on this system, present app never removed,
+# skipped not applicable, protected app the Apps script never removes.
+# Applied = in that script's backup or removal log.
 function Get-TweakState {
     $rows = New-Object System.Collections.Generic.List[object]
     $applied = [ordered]@{}
@@ -460,7 +455,7 @@ function Get-TweakState {
         foreach ($c in $calls) {
             $el = $c.CommandElements
             if ($el.Count -lt 4) { continue }
-            # Calls with computed values (the background-app exception list) are not constants: skipped here.
+            # Non-constant calls (the background-app exception list) are skipped.
             try { $path = [string](Get-ConstValue $el[1]); $name = [string](Get-ConstValue $el[2]); $value = Get-ConstValue $el[3] } catch { continue }
             $note = ''; if ($el.Count -ge 5) { try { $note = [string](Get-ConstValue $el[4]) } catch { } }
             $p = $c.Parent
@@ -475,7 +470,7 @@ function Get-TweakState {
         }
     }
 
-    # --- Power (what the script set, from its backup) ---
+    # --- Power (from its backup) ---
     $pow = Get-ScriptAst 'LeanWin-Power.ps1'
     $powerKeys = @{}
     if ($pow) { foreach ($e in (Get-ScriptHashtable $pow 'PowerKeys')) { $powerKeys[$e.Key] = [string]$e.Value } }
@@ -506,8 +501,7 @@ function Get-TweakState {
     $applied.Apps = $null -ne $log
     $removed = @{}; foreach ($l in @($log)) { if ($l) { $removed[[string]$l.Name] = $l } }
     if ($app) {
-        # Installed = installed for at least one user. A package left "Staged" after removal (installed for
-        # nobody, cleaned up by Windows later) does not count.
+        # Installed = for at least one user. Packages left "Staged" after removal do not count.
         $installed = @{}; $pkgByName = @{}
         foreach ($p in @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)) {
             $users = @($p.PackageUserInformation)
@@ -518,8 +512,8 @@ function Get-TweakState {
         }
         $provNames = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object DisplayName)
         $listed = @{}
-        # Group: core / optional (the script's lists), extra (any other installed or -Name-removed app),
-        # protected (never removed, same rules as Get-ProtectedReason in the Apps script).
+        # Group: core / optional (script lists), extra (other installed or -Name-removed apps),
+        # protected (never removed; same rules as Get-ProtectedReason in the Apps script).
         $addApp = {
             param([string]$Name, [string]$Note, [string]$Group)
             $inst = $installed.ContainsKey($Name); $prov = $provNames -contains $Name
@@ -553,7 +547,7 @@ function Get-TweakState {
         }
     }
 
-    # Current value of every power setting the Power script knows (for the GUI power tab).
+    # Current value of every Power script setting (for the GUI power tab).
     $powerNow = foreach ($k in $powerKeys.Keys) {
         $name = $powerKeys[$k]
         if ($k -like '*|*') {
@@ -570,7 +564,7 @@ function Get-TweakState {
     [pscustomobject]@{ Rows = $rows; Applied = $applied; PowerNow = @($powerNow) }
 }
 
-# Prints one summary line plus the items that are off target.
+# One summary line plus the off-target items.
 function Write-TweakResult([string]$Title, $Rows) {
     $rows = @($Rows)
     $ok    = @($rows | Where-Object { $_.Status -eq 'OK' }).Count
@@ -590,11 +584,11 @@ Write-Section 'Tweak state (current value vs what the scripts set)'
 foreach ($script in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
     if (-not (Test-Path (Join-Path $PSScriptRoot "LeanWin-$script.ps1"))) { Write-Line "  ${script}: LeanWin-$script.ps1 not found next to this script" 'Yellow'; continue }
     if (-not $tweak.Applied[$script]) { Write-Line "  ${script}: not applied (no backup file)"; continue }
-    # Optional items count only if the script actually applied them.
+    # Optional items count only if applied.
     $mine = @($tweak.Rows | Where-Object { $_.Script -eq $script -and (-not $_.Optional -or $_.Applied) })
     $pb = if ($script -eq 'Power') { Read-JsonFile 'power-backup.json' } else { $null }
     if ($pb -and $pb.Scheme -and $pb.Scheme -ne $scheme) {
-        Write-Line "  Power: backup is for scheme $($pb.Scheme), but $scheme is active - values below are for the active one" 'Yellow'
+        Write-Line "  Power: backup is for scheme $($pb.Scheme); values below are for the active $scheme" 'Yellow'
     }
     Write-TweakResult $script $mine
     if ($script -eq 'Apps') {
@@ -603,17 +597,18 @@ foreach ($script in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
     }
 }
 Write-Line '  (HKCU values are checked for the account running this script.)'
-Write-Line '  DIFFERENT after a Windows update: run that script again (the original values in the backups stay).'
+Write-Line '  DIFFERENT after a Windows update: run that script again (backups keep the original values).'
 
-# ---------------------------------------------------------------------------
-# CPU
-# ---------------------------------------------------------------------------
+# -StateJson: write the state and stop.
 if ($StateJson) {
     New-Item -ItemType Directory -Path (Split-Path $StateJson -Parent) -Force -ErrorAction SilentlyContinue | Out-Null
     $CheckState | ConvertTo-Json -Depth 6 | Set-Content -Path $StateJson -Encoding UTF8
     return
 }
 
+# ---------------------------------------------------------------------------
+# CPU
+# ---------------------------------------------------------------------------
 if ($CpuSeconds -gt 0) {
     Write-Section "Top processes by CPU over $CpuSeconds s (% of all cores)"
     Write-Host '  sampling...' -ForegroundColor DarkGray
@@ -628,7 +623,7 @@ if ($CpuSeconds -gt 0) {
         ForEach-Object { [pscustomobject]@{ Process = $_.Key; AvgCPU = [math]::Round($_.Value / $k / $n, 2) } } |
         Sort-Object AvgCPU -Descending | Select-Object -First 15
     Write-Table $cpuRows
-    Write-Line '  WmiPrvSE near the top is caused by this measurement itself.'
+    Write-Line '  WmiPrvSE near the top is this measurement itself.'
 }
 
 # ---------------------------------------------------------------------------

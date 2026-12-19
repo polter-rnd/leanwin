@@ -5,22 +5,22 @@
 
 .DESCRIPTION
     Save     - saves the current state to %ProgramData%\LeanWin\Snapshots\<timestamp>[-label]:
-               power scheme (.pow export + readable AC/DC table), service startup types,
-               scheduled task states, installed/provisioned Appx packages, optional features,
-               startup items, network adapter advanced settings, and registry keys that
-               debloat tools usually touch (.reg exports). Also creates a restore point.
-    Compare  - shows what changed between two snapshots (default: oldest snapshot vs now).
-    Restore  - rolls back power scheme, service startup types, scheduled task states and
-               registry keys to a snapshot. Removed apps and optional features are not
-               reinstalled (see -Mode Compare). The current state is saved first, so a restore can be undone.
-    List     - lists snapshots: date, label, Windows build, size, whether the restore point
-               still exists, plus compare reports.
-    Remove   - deletes a snapshot (or all with -All): its folder, its system restore point,
-               and the inactive "Restored <snapshot>" power scheme created by Restore.
-               -All also deletes compare reports. Asks for confirmation unless -Force.
+               power scheme (.pow + readable AC/DC table), service startup types, task states,
+               Appx packages (installed and provisioned), optional features, startup items,
+               network adapter settings, and registry keys debloat tools usually touch
+               (.reg exports). Also creates a restore point.
+    Compare  - shows what changed between two snapshots (default: oldest vs now).
+    Restore  - rolls back power scheme, service startup types, task states and registry keys
+               to a snapshot. Removed apps and optional features are not reinstalled (see
+               -Mode Compare). Saves the current state first, so a restore can be undone.
+    List     - lists snapshots (date, label, build, size, restore point still there) and
+               compare reports.
+    Remove   - deletes a snapshot (or all with -All): folder, restore point and the inactive
+               "Restored <snapshot>" power scheme. -All also deletes compare reports.
+               Asks for confirmation unless -Force.
 
 .PARAMETER Label
-    Save: optional label appended to the snapshot folder name (e.g. "before-debloat").
+    Save: optional label added to the folder name (e.g. "before-debloat").
 
 .PARAMETER Snapshot
     Restore / Remove: snapshot folder (full path or just the folder name).
@@ -32,10 +32,10 @@
     Remove: do not ask for confirmation.
 
 .PARAMETER Before / After
-    Compare: snapshot folders. Defaults: Before = oldest snapshot, After = a fresh snapshot of now.
+    Compare: snapshot folders. Defaults: Before = oldest snapshot, After = a new snapshot of now.
 
 .PARAMETER DryRun
-    Restore / Remove: only show what would be changed.
+    Restore / Remove: only show what would change.
 
 .EXAMPLE
     .\LeanWinSnapshot.ps1 -Label before-tweaks
@@ -98,7 +98,7 @@ $RegKeys = @(
 )
 
 # Keys LeanWin-Policies.ps1 writes to: Restore deletes and re-imports them, so values added after
-# the snapshot go away too. All other keys are merged (old values come back, new ones stay).
+# the snapshot go too. Other keys are merged (old values return, new ones stay).
 $ExactKeys = @(
     'HKCU\Software\Policies'
     'HKLM\SOFTWARE\Policies'
@@ -299,7 +299,7 @@ function Save-Snapshot([string]$Name, [bool]$RestorePoint = $true) {
     # Registry
     $keyRows = foreach ($k in $RegKeys) {
         $file = Join-Path $regDir ((Get-SafeName $k) + '.reg')
-        # Existence is checked on its own: a failed export must not read as "key did not exist".
+        # Checked separately: a failed export must not look like "key did not exist".
         $existed = Test-Path ('Registry::' + ($k -replace '^HKCU', 'HKEY_CURRENT_USER' -replace '^HKLM', 'HKEY_LOCAL_MACHINE'))
         if ($existed) { $null = & reg.exe export $k $file /y 2>&1; if ($LASTEXITCODE -ne 0) { Write-Warning "  $k could not be exported" } }
         [pscustomobject]@{ Key = $k; Existed = $existed; File = (Split-Path $file -Leaf) }
@@ -351,7 +351,7 @@ function Restore-Snapshot([string]$Dir) {
 
     if (-not $DryRun) {
         $pre = Save-Snapshot ('pre-restore-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) $false
-        Write-Host "Current state saved to $pre (restore from it to undo this restore)." -ForegroundColor Cyan
+        Write-Host "Current state saved to $pre (restore it to undo)." -ForegroundColor Cyan
     }
 
     # Power scheme: imported as a new scheme and activated
@@ -405,10 +405,10 @@ function Restore-Snapshot([string]$Dir) {
                     & reg.exe delete $regKey /f 2>&1 | Out-Null
                     & reg.exe import $regFile 2>&1 | Out-Null
                     if ($LASTEXITCODE -ne 0) {
-                        # Put back what was there a moment ago (the pre-restore snapshot exported it).
+                        # Put back the key from the pre-restore export.
                         $preFile = Join-Path "$pre\registry" $row.File
                         if ($pre -and (Test-Path $preFile)) { & reg.exe import $preFile 2>&1 | Out-Null }
-                        throw 'reg import failed; the key was put back as it was before the restore'
+                        throw 'reg import failed; key put back as before the restore'
                     }
                 }
             } else {
@@ -421,7 +421,7 @@ function Restore-Snapshot([string]$Dir) {
             $psPath = 'Registry::' + ($regKey -replace '^HKCU', 'HKEY_CURRENT_USER' -replace '^HKLM', 'HKEY_LOCAL_MACHINE')
             if (Test-Path $psPath) {
                 if ($exact) {
-                    Invoke-Step "Registry: deleted key created after snapshot: $regKey" { & reg.exe delete $regKey /f 2>&1 | Out-Null }
+                    Invoke-Step "Registry: deleted (created after snapshot): $regKey" { & reg.exe delete $regKey /f 2>&1 | Out-Null }
                 } else {
                     Write-Warning "Key $regKey did not exist in the snapshot but exists now - left as is."
                 }
@@ -429,7 +429,7 @@ function Restore-Snapshot([string]$Dir) {
         }
     }
 
-    Write-Host "`nRemoved apps and optional features are not restored. See what changed with: .\LeanWinSnapshot.ps1 -Mode Compare -Before $(Split-Path $Dir -Leaf)" -ForegroundColor Yellow
+    Write-Host "`nRemoved apps and optional features are not restored. To see what changed: .\LeanWinSnapshot.ps1 -Mode Compare -Before $(Split-Path $Dir -Leaf)" -ForegroundColor Yellow
     Write-Host "`nDone. Reboot to apply everything." -ForegroundColor Cyan
 }
 

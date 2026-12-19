@@ -5,17 +5,17 @@
 
 .DESCRIPTION
     Removes the listed Store apps for all users and deprovisions them, so they do not
-    come back for new user accounts or after feature updates.
-    By default only the apps named in $Core (and $Optional with -IncludeOptional) are touched.
-    Any other installed app (Calculator, Notepad, Terminal, Snipping Tool, Photos, Camera, ...)
-    can be removed by name with -Name; nothing outside the lists is removed by default.
-    Packages matched by $Protected (Store, App Installer, Windows Security, codecs, language
-    packs, the Surface app), frameworks and Windows' own system components are never removed,
-    not even with -Name. Apps named in $Core or $Optional are never protected.
+    return for new accounts or after feature updates.
+    By default only apps in $Core (and $Optional with -IncludeOptional) are removed.
+    Other apps (Calculator, Notepad, Terminal, Snipping Tool, Photos, Camera, ...) can be
+    removed by name with -Name.
+    $Protected packages (Store, App Installer, Windows Security, codecs, language packs,
+    the Surface app), frameworks and system components are never removed, not even with -Name.
+    Apps in $Core or $Optional are never protected.
 
-    There is no automatic undo: removed apps can be reinstalled from Microsoft Store.
-    The list of removed packages is written to %ProgramData%\LeanWin\apps-removed.json,
-    and LeanWinSnapshot.ps1 -Mode Compare shows them.
+    No automatic undo: reinstall removed apps from Microsoft Store.
+    Removed packages are logged to %ProgramData%\LeanWin\apps-removed.json
+    (LeanWinSnapshot.ps1 -Mode Compare shows them).
 
 .PARAMETER IncludeOptional
     Also remove the optional list (read the notes in $Optional first).
@@ -25,7 +25,7 @@
     e.g. -Name Microsoft.WindowsCalculator, Microsoft.ZuneMusic. Protected packages are refused.
 
 .PARAMETER Exclude
-    Package names (wildcards allowed) to keep even if they are in the lists,
+    Package names (wildcards allowed) to keep,
     e.g. -Exclude Microsoft.BingWeather, 'Microsoft.Xbox*'.
 
 .PARAMETER DryRun
@@ -92,7 +92,7 @@ $Core = [ordered]@{
     'Microsoft.Print3D'                   = 'Print 3D (legacy)'
     '7EE7776C.LinkedInforWindows'         = 'LinkedIn (preinstalled on some images)'
     'Microsoft.Todos'                     = 'Microsoft To Do (retired 30.06.2027; tasks stay in the cloud)'
-    'Microsoft.BingWeather'               = 'Weather app (lock screen and taskbar weather come from Widgets, not from this app)'
+    'Microsoft.BingWeather'               = 'Weather app (lock screen and taskbar weather come from Widgets)'
     'Clipchamp.Clipchamp'                 = 'Clipchamp video editor (reinstall from Store if you edit video)'
     'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire (shows ads without a subscription)'
 }
@@ -105,15 +105,15 @@ $Optional = [ordered]@{
     'MicrosoftWindows.CrossDevice'        = 'Cross-device experiences (Phone Link, phone as webcam)'
     'Microsoft.OutlookForWindows'         = 'new Outlook (keep if you use it for mail)'
     'Microsoft.GetHelp'                   = 'Get Help (Windows troubleshooters open in this app)'
-    'MicrosoftCorporationII.QuickAssist'  = 'Quick Assist (remote help over the internet; keep if someone helps you this way)'
-    'Microsoft.MicrosoftStickyNotes'      = 'Sticky Notes (syncs notes with OneNote/Outlook in the background when signed in)'
+    'MicrosoftCorporationII.QuickAssist'  = 'Quick Assist (remote help; keep if someone helps you this way)'
+    'Microsoft.MicrosoftStickyNotes'      = 'Sticky Notes (background sync with OneNote/Outlook when signed in)'
     'Microsoft.OneDrive.Photos'           = 'OneDrive Photos / new Photos gallery (OneDrive photo sync, face grouping); the Photos viewer stays'
-    'MicrosoftWindows.Client.WebExperience' = 'Widgets (Web Experience Pack): stops the widgets board where the Widgets policy cannot be set (UCPD, Windows Home); also removes taskbar and lock screen weather'
+    'MicrosoftWindows.Client.WebExperience' = 'Widgets (Web Experience Pack): use where the Widgets policy is blocked (UCPD, Windows Home); also removes taskbar and lock screen weather'
 }
 
 # ---------------------------------------------------------------------------
-# Never removed, not even with -Name (wildcards allowed). Frameworks, packages Windows marks as
-# non-removable and system-signed packages are protected as well (see Get-ProtectedReason).
+# Never removed, not even with -Name (wildcards allowed). Frameworks, non-removable and
+# system-signed packages are protected too (see Get-ProtectedReason).
 # ---------------------------------------------------------------------------
 $Protected = [ordered]@{
     'Microsoft.WindowsStore'              = 'Microsoft Store: needed to reinstall anything removed'
@@ -134,7 +134,7 @@ $Protected = [ordered]@{
     'Windows.*'                           = 'part of Windows'
 }
 
-# Readable names for preinstalled apps outside the lists (only shown in the GUI and in -Name output).
+# Readable names for preinstalled apps outside the lists (GUI and -Name output only).
 $Labels = [ordered]@{
     'Microsoft.WindowsCalculator'         = 'Calculator'
     'Microsoft.WindowsNotepad'            = 'Notepad'
@@ -154,8 +154,8 @@ $Labels = [ordered]@{
     'AppUp.IntelGraphicsExperience'       = 'Intel Graphics Command Center'
 }
 
-# Reason a package must not be removed, or $null. $Pkg is an Appx package object or $null
-# (provisioned only). The lists win: anything in $Core or $Optional may be removed.
+# Why a package is protected, or $null. $Pkg: Appx package, or $null if only provisioned.
+# Packages in $Core or $Optional are never protected.
 function Get-ProtectedReason([string]$PackageName, $Pkg) {
     if ($Core.Contains($PackageName) -or $Optional.Contains($PackageName)) { return $null }
     foreach ($k in $Protected.Keys) { if ($PackageName -like $k) { return $Protected[$k] } }
@@ -175,7 +175,7 @@ $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinu
 
 $plan = [ordered]@{}
 if ($Name) {
-    # -Name: exactly these packages, matched against what is installed or provisioned.
+    # -Name: match against installed and provisioned packages.
     $known = @(@($installed | ForEach-Object Name) + @($provisioned | ForEach-Object DisplayName) | Sort-Object -Unique)
     foreach ($n in $Name) {
         $hits = @($known | Where-Object { $_ -like $n })
@@ -219,8 +219,8 @@ foreach ($pkgName in $plan.Keys) {
         try {
             Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -AllUsers -ErrorAction Stop | Out-Null
         } catch {
-            # On newer builds Remove-AppxPackage -AllUsers already deprovisions the package, and this
-            # call then fails with "path not found". Only a package that is really still there is an error.
+            # Newer builds: Remove-AppxPackage -AllUsers already deprovisions, so this fails with
+            # "path not found". Only an error if the package is still provisioned.
             $still = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.PackageName -eq $pp.PackageName }
             if ($still) {
                 $ok = $false
@@ -229,7 +229,7 @@ foreach ($pkgName in $plan.Keys) {
         }
     }
     if ($ok) { Write-Host "Removed $pkgName  ($note)" -ForegroundColor Green }
-    # PackageFamilyName lets the GUI open the app's Store page for reinstalling.
+    # PackageFamilyName lets the GUI open the Store page for reinstalling.
     $pfn = @($pkgs | ForEach-Object PackageFamilyName | Select-Object -First 1)
     $removed.Add([pscustomobject]@{ Name = $pkgName; PackageFamilyName = $(if ($pfn.Count) { $pfn[0] } else { $null }); Note = $note; Date = (Get-Date).ToString('s'); Complete = $ok })
 }

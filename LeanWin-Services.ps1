@@ -4,21 +4,21 @@
     Service tuning for Windows 11 with backup and rollback.
 
 .DESCRIPTION
-    Changes the startup type of services that a typical Windows 11 PC does not need.
+    Changes the startup type of services a typical Windows 11 PC does not need.
     Pen, touch, sensors, Bluetooth, Windows Hello, camera, Wi-Fi, power, Defender and Windows Update are never touched.
-    The original startup types are saved to %ProgramData%\LeanWin\services-backup.json
-    before each change (the first value seen is kept) and can be restored with -Undo.
-    No restore point is created here: take one with LeanWinSnapshot.ps1 first.
+    Original startup types are saved to %ProgramData%\LeanWin\services-backup.json
+    before the first change and restored with -Undo.
+    No restore point is created: take one with LeanWinSnapshot.ps1 first.
 
 .PARAMETER DryRun
     Show what would change without changing anything.
 
 .PARAMETER IncludeOptional
     Also apply the optional list (SysMain, print spooler, location, NFC payments).
-    Read the comments in $Optional first.
+    Read the notes in $Optional first.
 
 .PARAMETER Exclude
-    Service names (wildcards allowed) to leave alone even if they are in the lists.
+    Service names (wildcards allowed) to leave alone.
 
 .PARAMETER Undo
     Restore the startup types saved in the backup file.
@@ -49,8 +49,8 @@ $BackupFile = Join-Path $BackupDir 'services-backup.json'
 
 # ---------------------------------------------------------------------------
 # Core list: safe on any Windows 11 PC.
-# Deliberately never listed: pen/touch input, sensors, Bluetooth, Windows Hello, camera, Wi-Fi,
-# audio, Defender, Windows Update, diagnostics/SRUM (battery report and sleep study need them).
+# Never listed: pen/touch, sensors, Bluetooth, Windows Hello, camera, Wi-Fi, audio, Defender,
+# Windows Update, diagnostics/SRUM (battery report and sleep study need them).
 # ---------------------------------------------------------------------------
 $Core = [ordered]@{
     'DiagTrack'        = 'Disabled'  # Connected User Experiences and Telemetry
@@ -66,8 +66,7 @@ $Core = [ordered]@{
     'WerSvc'           = 'Disabled'  # Windows Error Reporting (also off by policy)
     'InventorySvc'     = 'Disabled'  # Inventory and Compatibility Appraisal (telemetry, newer builds)
     'TrkWks'           = 'Manual'    # Distributed Link Tracking Client
-    # PcaSvc (Program Compatibility Assistant) is not here: Windows (SYSTEM) sets it back to
-    # Automatic (Delayed) at boot. LeanWin-Policies.ps1 turns the assistant off with AppCompat\DisablePCA.
+    # PcaSvc is not listed: Windows resets it at boot. LeanWin-Policies.ps1 sets AppCompat\DisablePCA instead.
     # Xbox / gaming
     'XblAuthManager'   = 'Disabled'  # Xbox Live Auth Manager
     'XblGameSave'      = 'Disabled'  # Xbox Live Game Save
@@ -127,7 +126,7 @@ if ($Undo) {
     }
     $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json   # assign first: PS 5.1 emits JSON arrays as one object
     $failed = 0
-    $remaining = [ordered]@{}   # entries that stay in the backup (not selected by -Only, or failed)
+    $remaining = [ordered]@{}   # not selected by -Only, or failed
     foreach ($item in $saved) {
         if (-not $item) { continue }
         if ($Only -and -not (Test-NameMatch $item.Name $Only)) { $remaining[$item.Name] = $item.StartMode; continue }
@@ -160,7 +159,7 @@ $plan = [ordered]@{}
 foreach ($k in $Core.Keys) { $plan[$k] = $Core[$k] }
 if ($IncludeOptional) { foreach ($k in $Optional.Keys) { $plan[$k] = $Optional[$k] } }
 
-# Keep the ORIGINAL state from the first run; later runs only add new services.
+# Keep originals from earlier runs; only new services are added.
 $backup = [ordered]@{}
 if (Test-Path $BackupFile) {
     $saved = Get-Content $BackupFile -Raw | ConvertFrom-Json

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- LeanWin GUI layout. Loaded by LeanWinGui.ps1; element names (x:Name) are used from the script. -->
+<!-- LeanWin GUI layout, loaded by LeanWinGui.ps1, which uses the x:Name values. -->
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="LeanWin" Width="1240" Height="900" MinWidth="900" MinHeight="640"
@@ -100,7 +100,7 @@
             </StackPanel>
             <TextBlock x:Name="SumServices" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = служба должна быть в указанном режиме. Снятая галочка у уже изменённой службы вернёт её исходный режим запуска."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = служба в режиме «Нужно». Снятая галочка у изменённой службы вернёт исходный режим запуска."/>
           <DataGrid x:Name="GridServices">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
@@ -128,7 +128,7 @@
             </StackPanel>
             <TextBlock x:Name="SumTasks" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = задача должна быть выключена. Снятая галочка у выключенной скриптом задачи снова включит её. Microsoft Compatibility Appraiser нужен перед переходом на новую версию Windows."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = задача выключена. Снятая галочка у выключенной скриптом задачи включит её снова. Microsoft Compatibility Appraiser нужен для перехода на новую версию Windows."/>
           <DataGrid x:Name="GridTasks">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
@@ -160,7 +160,7 @@
                 <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="Фоновые приложения: исключения из запрета фона" Margin="0,0,12,0"/>
                 <Button x:Name="BtnLoadBgApps" Content="Показать Store-приложения"/>
               </StackPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Работает, только если в таблице выше отмечен пункт LetAppsRunInBackground. Отмеченным приложениям фон разрешён (уведомления, синхронизация)."/>
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Работает, только если выше отмечен LetAppsRunInBackground. Отмеченным приложениям фон разрешён (уведомления, синхронизация)."/>
               <ListBox x:Name="ListBgApps" Height="130">
                 <ListBox.ItemTemplate>
                   <DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Content="{Binding Item}" Margin="0,2"/></DataTemplate>
@@ -189,7 +189,7 @@
       <TabItem Header="Питание">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
-            <TextBlock Style="{StaticResource Hint}" Text="Всё, кроме блока «От сети», действует только при работе от батареи. Снятая галочка у уже применённой настройки вернёт её исходное значение."/>
+            <TextBlock Style="{StaticResource Hint}" Text="Всё, кроме блока «От сети», действует только на батарее. Снятая галочка у применённой настройки вернёт исходное значение."/>
             <TextBlock x:Name="PwHibernateHint" Foreground="#B25E00" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
             <Grid>
               <Grid.ColumnDefinitions>
@@ -221,17 +221,17 @@
                   <RadioButton x:Name="PwTurboKeep" GroupName="Turbo" Content="Оставить Turbo, предпочтение экономии (EPP)"/>
                   <TextBox x:Name="PwEppValue" Width="60" Margin="8,0,0,0"/>
                 </StackPanel>
-                <TextBlock Style="{StaticResource Hint}" Text="EPP: 0 = максимум скорости, 100 = максимум экономии. 75 — разумная середина."/>
+                <TextBlock Style="{StaticResource Hint}" Text="EPP: 0 = максимум скорости, 100 = максимум экономии, 75 — середина."/>
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock FontWeight="SemiBold" Text="Опции" Margin="0,0,0,4"/>
                 <CheckBox x:Name="PwLidHibernate" Content="Закрытие крышки на батарее: гибернация"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Ноль расхода в закрытом состоянии, выход 10–15 секунд."/>
+                <TextBlock Style="{StaticResource Hint}" Text="С закрытой крышкой батарея не тратится, выход 10–15 с."/>
                 <CheckBox x:Name="PwNetStandby" Content="Сеть во сне выключена (Disconnected Standby)"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Почта и мессенджеры не синхронизируются во сне, но Wi-Fi не мешает глубокому сну."/>
+                <TextBlock Style="{StaticResource Hint}" Text="Почта и мессенджеры не синхронизируются во сне, зато Wi-Fi не мешает глубокому сну."/>
                 <TextBlock FontWeight="SemiBold" Text="От сети" Margin="0,12,0,4"/>
                 <CheckBox x:Name="PwMaxPerfAC" Content="Максимальная производительность от сети"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Графика Intel: Maximum Performance и агрессивный Turbo. Режим питания «Максимальная производительность» для сети выберите ещё и в Параметрах → Питание."/>
+                <TextBlock Style="{StaticResource Hint}" Text="Графика Intel: Maximum Performance и агрессивный Turbo. Режим «Максимальная производительность» от сети выберите также в Параметрах → Питание."/>
               </StackPanel>
             </Grid>
             <TextBlock FontWeight="SemiBold" Text="Текущие значения" Margin="0,14,0,6"/>
@@ -260,7 +260,7 @@
             <CheckBox x:Name="ChkAllApps" DockPanel.Dock="Right" Content="Показать все установленные" Margin="0,0,16,0"/>
             <TextBlock x:Name="SumApps" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Foreground="#9A3B00" Text="Галочка = приложение будет удалено у всех пользователей и из образа. Удаление скриптом не откатывается: снятая галочка у удалённого приложения ничего не вернёт — выберите строку и нажмите «Открыть выбранное в Store». «Показать все установленные» добавляет остальные приложения («доп.», без галочки); серые — защищённые, их удалить нельзя."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Foreground="#9A3B00" Text="Галочка = удалить приложение у всех пользователей и из образа. Скрипт удалённое не вернёт: выберите строку и нажмите «Открыть выбранное в Store». «Показать все установленные» добавляет остальные приложения («доп.», без галочки); серые защищены, их удалить нельзя."/>
           <DataGrid x:Name="GridApps">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
@@ -280,7 +280,7 @@
       <!-- Snapshots -->
       <TabItem Header="Снимки">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Снимок сохраняет схему питания, службы, задачи, приложения, автозагрузку и ключи реестра плюс точку восстановления. Для сравнения выберите два снимка (или один — сравнение с текущим состоянием); Ctrl или Shift для выбора нескольких."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Снимок: схема питания, службы, задачи, приложения, автозагрузка, ключи реестра и точка восстановления. Для сравнения выберите два снимка или один (сравнение с текущим состоянием); несколько — с Ctrl или Shift."/>
           <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10" Margin="0,10,0,0">
             <StackPanel>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
@@ -311,7 +311,7 @@
       <!-- Check -->
       <TabItem Header="Проверка">
         <StackPanel>
-          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт LeanWinCheck в консоли: питание, что мешает сну, гипервизор, автозагрузка, драйверы, состояние твиков и топ процессов по CPU. Отчёт сохраняется в C:\ProgramData\LeanWin\check-*.txt."/>
+          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт LeanWinCheck в консоли: питание, что мешает сну, гипервизор, автозагрузка, драйверы, твики, топ процессов по CPU. Сохраняется в C:\ProgramData\LeanWin\check-*.txt."/>
           <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
             <TextBlock Text="Замер CPU, секунд:" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBox x:Name="CheckCpu" Width="60" Text="30" Margin="0,0,16,0"/>

@@ -1,37 +1,35 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    Power settings for Windows 11 laptops and tablets with backup and rollback:
-    battery savings on battery, optionally maximum performance when plugged in.
+    Battery-saving power settings for Windows 11 laptops and tablets, optionally
+    maximum performance when plugged in, with backup and rollback.
 
 .DESCRIPTION
     By default changes only the ON-BATTERY (DC) values of the active power scheme:
-      - Processor performance boost mode = Disabled  (no Turbo Boost on battery;
-        the CPU stays at or below its base clock, plugged-in behaviour is unchanged)
-        or, with -KeepTurbo: Turbo stays on and the energy/performance preference (EPP)
-        is set to -Epp instead (softer: short bursts still boost, sustained clocks drop sooner)
-      - Energy saver turns on automatically at -EnergySaverPercent (default 40 %)
+      - Processor boost mode = Disabled (no Turbo Boost; CPU stays at or below base clock),
+        or with -KeepTurbo: Turbo stays on and EPP is set to -Epp (short bursts still boost)
+      - Energy saver turns on at -EnergySaverPercent (default 40 %)
       - PCI Express link state power management = Maximum power savings
       - USB selective suspend = Enabled
       - Wireless adapter power saving = Maximum power saving
-      - Intel graphics power plan = Maximum battery life (skipped if the driver does not expose it)
-      - Wake timers = Disabled (scheduled tasks cannot wake the device from sleep)
+      - Intel graphics power plan = Maximum battery life (if the driver exposes it)
+      - Wake timers = Disabled (scheduled tasks cannot wake the device)
       - Hibernate after -HibernateMinutes of sleep (default 60)
       - with -HibernateOnLid: closing the lid hibernates instead of sleeping
-      - with -DisconnectedStandby: network is off during sleep (no mail/chat sync while asleep,
-        but Wi-Fi stops keeping the chip out of deep sleep)
-    With -MaxPerformanceOnAC also the PLUGGED-IN (AC) values:
+      - with -DisconnectedStandby: network off during sleep (no mail/chat sync while asleep,
+        but Wi-Fi no longer blocks deep sleep)
+    With -MaxPerformanceOnAC, also the PLUGGED-IN (AC) values:
       - Intel graphics power plan = Maximum performance
-      - Processor performance boost mode = Aggressive (Turbo Boost as high as cooling allows)
-      Pick "Best performance" as the plugged-in power mode in Settings as well.
-    Plus one registry value that is not part of the power scheme:
+      - Processor boost mode = Aggressive (Turbo as high as cooling allows)
+      Also pick "Best performance" as the plugged-in power mode in Settings.
+    Plus one registry value outside the power scheme:
       - Automatic maintenance may not wake the PC (Schedule\Maintenance\WakeUp = 0)
 
-    The hibernate settings are skipped with a warning if hibernation is off or the
-    hibernation file is "reduced" (fix with: powercfg /h /type full).
+    Hibernate settings are skipped if hibernation is off or the hibernation file is
+    "reduced" (fix: powercfg /h /type full).
 
-    The original values are saved to %ProgramData%\LeanWin\power-backup.json
-    before each change (the first value seen is kept) and restored with -Undo.
+    Original values are saved to %ProgramData%\LeanWin\power-backup.json before the
+    first change and restored with -Undo.
 
 .PARAMETER EnergySaverPercent
     Battery level at which energy saver turns on automatically (default 40).
@@ -40,22 +38,21 @@
     Minutes of sleep on battery before the device hibernates (default 60).
 
 .PARAMETER KeepTurbo
-    Keep Turbo Boost on battery and set the processor energy performance preference
-    (PERFEPP) to -Epp instead. If an earlier run disabled Turbo, its original value is restored.
-    Note: the Windows power mode (Best power efficiency) can override EPP; check with
-    LeanWinCheck.ps1 and under load in Task Manager.
+    Keep Turbo Boost on battery and set the energy performance preference (PERFEPP) to -Epp.
+    If an earlier run disabled Turbo, its original value is restored.
+    The Windows power mode (Best power efficiency) can override EPP: check with
+    LeanWinCheck.ps1 and in Task Manager under load.
 
 .PARAMETER Epp
     Energy performance preference on battery with -KeepTurbo: 0 = maximum performance,
     100 = maximum savings (default 75).
 
 .PARAMETER MaxPerformanceOnAC
-    When plugged in: Intel graphics at maximum performance and aggressive Turbo Boost
-    (games, builds). Battery values are not affected.
+    Plugged in: Intel graphics at maximum performance and aggressive Turbo Boost.
+    Battery values are not affected.
 
 .PARAMETER HibernateOnLid
-    On battery, closing the lid hibernates the device (no drain while closed,
-    resume takes several seconds instead of being instant).
+    On battery, closing the lid hibernates (no drain while closed; resume takes a few seconds).
 
 .PARAMETER DisconnectedStandby
     Also turn networking off during sleep on battery.
@@ -72,8 +69,7 @@
     Restore the saved values.
 
 .PARAMETER Only
-    With -Undo: restore only these setting keys (same names as -Exclude); the rest stay
-    in the backup.
+    With -Undo: restore only these setting keys (same names as -Exclude); the rest stay in the backup.
 
 .EXAMPLE
     .\LeanWin-Power.ps1 -DryRun
@@ -173,8 +169,7 @@ function Get-ActiveSchemeGuid {
         '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
 }
 
-# The last two hex values printed by /qh for one setting are the current AC and DC indexes.
-# Returns $null if the setting does not exist (never throws).
+# /qh prints the current AC and DC indexes as the last two hex values. $null if missing (never throws).
 function Get-PowerIndex([string]$Scheme, [string]$Sub, [string]$Setting, [string]$Side) {
     $ErrorActionPreference = 'Continue'
     try { $out = & powercfg /qh $Scheme $Sub $Setting 2>$null } catch { return $null }
@@ -253,7 +248,7 @@ if ($Undo) {
         } catch { $failed++; $keepRegistry.Add($r); Write-Warning "$($r.Path)\$($r.Name): $($_.Exception.Message)" }
     }
     if (-not $DryRun) {
-        # Re-activate only if it is the active scheme: a partial undo must not switch the user's plan.
+        # Re-apply only if it is the active scheme: undo must not switch the user's plan.
         if ($scheme -eq (Get-ActiveSchemeGuid)) { powercfg /setactive $scheme }
         if ($keepValues.Count -or $keepRegistry.Count) {
             Save-Backup $scheme $keepValues $keepRegistry
@@ -273,8 +268,8 @@ $scheme = Get-ActiveSchemeGuid
 if (-not $scheme) { throw 'Could not read the active power scheme.' }
 Write-Host "Active scheme: $scheme" -ForegroundColor Cyan
 
-# Keep the ORIGINAL values from the first run. Backup entries are keyed by $PowerKeys names;
-# Target = the value this script last set (LeanWinCheck.ps1 compares against it).
+# Keep originals from earlier runs. Entries are keyed by $PowerKeys names;
+# Target = value last set (LeanWinCheck.ps1 compares against it).
 $backup = [ordered]@{}
 $regBackup = [ordered]@{}
 if (Test-Path $BackupFile) {
@@ -311,7 +306,7 @@ foreach ($s in $Settings) {
     $current = Get-PowerIndex $scheme $s.Sub $s.Setting $s.Side
     if ($null -eq $current) { Write-Warning "$label is not available on this system - skipped."; continue }
     if ($current -eq $s.Value) {
-        # Keep the recorded target in sync, e.g. after switching between -KeepTurbo and the default.
+        # Keep Target in sync, e.g. after switching between -KeepTurbo and the default.
         if (-not $DryRun -and $backup.Contains($id) -and $backup[$id].Target -ne $s.Value) {
             $backup[$id].Target = $s.Value
             Save-Backup $scheme $backup.Values $regBackup.Values

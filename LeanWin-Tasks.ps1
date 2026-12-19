@@ -5,16 +5,14 @@
 
 .DESCRIPTION
     Disables tasks that collect compatibility, CEIP, device census, disk and feedback data,
-    the maps/error-reporting/media-sharing/parental-control/Xbox tasks whose features are
-    already off, and the Microsoft Store automatic update scan.
-    Pen/touch/input, Windows Update, Defender, defrag (SSD TRIM) and licensing tasks are not touched. Tasks that do not exist
-    on this build are skipped. Only tasks that were enabled and got disabled by this
-    script are recorded in %ProgramData%\LeanWin\tasks-backup.json, and -Undo
-    re-enables exactly those.
+    tasks for features already off (maps, error reporting, media sharing, parental controls,
+    Xbox), and the Microsoft Store automatic update scan.
+    Pen/touch/input, Windows Update, Defender, defrag (SSD TRIM) and licensing tasks are not touched.
+    Missing tasks are skipped. Only tasks this script disabled are saved to
+    %ProgramData%\LeanWin\tasks-backup.json; -Undo re-enables exactly those.
 
-    Note: Microsoft Compatibility Appraiser also checks whether the PC can get the next
-    Windows version. With it off, a feature-update offer may come later or not at all;
-    re-enable it (-Undo) before you want to upgrade.
+    Microsoft Compatibility Appraiser also checks upgrade eligibility: with it off, the next
+    Windows version may be offered late or not at all. Re-enable it with -Undo before upgrading.
 
 .PARAMETER DryRun
     Show what would change without changing anything.
@@ -68,7 +66,7 @@ $Tasks = @(
     @{ Path = '\Microsoft\Windows\DiskFootprint\';        Name = 'Diagnostics';                           Note = 'disk footprint telemetry' }
     @{ Path = '\Microsoft\Windows\NetTrace\';             Name = 'GatherNetworkInfo';                     Note = 'network info for CEIP' }
     @{ Path = '\Microsoft\Windows\PI\';                   Name = 'Sqm-Tasks';                             Note = 'SQM telemetry' }
-    @{ Path = '\Microsoft\Windows\Power Efficiency Diagnostics\'; Name = 'AnalyzeSystem';                 Note = 'automatic energy analysis (powercfg /energy still works manually)' }
+    @{ Path = '\Microsoft\Windows\Power Efficiency Diagnostics\'; Name = 'AnalyzeSystem';                 Note = 'automatic energy analysis (powercfg /energy still works)' }
     @{ Path = '\Microsoft\Windows\Maintenance\';          Name = 'WinSAT';                                Note = 'system performance assessment' }
     @{ Path = '\Microsoft\Windows\Windows Media Sharing\'; Name = 'UpdateLibrary';                        Note = 'media sharing library (WMPNetworkSvc off)' }
     @{ Path = '\Microsoft\Windows\RetailDemo\';           Name = 'CleanupOfflineContent';                 Note = 'store demo mode' }
@@ -88,8 +86,8 @@ function Test-NameMatch([string]$Name, [string[]]$Patterns) {
     return $false
 }
 
-# Task state ('Disabled', 'Ready', ...) or $null if the task does not exist. Uses the Task Scheduler
-# COM API: Get-ScheduledTask costs about 1.5 s per call on slow hardware (31 tasks = 45+ s).
+# Task state ('Disabled', 'Ready', ...) or $null if missing. Uses the COM API: Get-ScheduledTask
+# takes about 1.5 s per call on slow hardware.
 $script:TaskService = $null
 try { $script:TaskService = New-Object -ComObject Schedule.Service; $script:TaskService.Connect() } catch { $script:TaskService = $null }
 function Get-TaskState([string]$Path, [string]$Name) {
@@ -100,7 +98,7 @@ function Get-TaskState([string]$Path, [string]$Name) {
                 1 { return 'Disabled' } 2 { return 'Queued' } 3 { return 'Ready' } 4 { return 'Running' } default { return 'Unknown' }
             }
         } catch {
-            # 0x80070002 / 0x80070003: task or folder not found. Anything else (e.g. access denied): ask the cmdlet.
+            # 0x80070002/3: not found. Other errors (e.g. access denied): fall back to the cmdlet.
             if ($_.Exception.HResult -in -2147024894, -2147024893) { return $null }
         }
     }
@@ -167,7 +165,7 @@ foreach ($t in $Tasks) {
     if ($state -eq 'Disabled')       { Write-Host "$full already disabled."; continue }
     if ($DryRun)                     { Write-Host "[DryRun] disable $full  ($($t.Note))" -ForegroundColor Yellow; continue }
 
-    # Record BEFORE changing; drop the record again if disabling fails.
+    # Record BEFORE changing; drop the record if disabling fails.
     $isNew = -not $backup.Contains($full)
     if ($isNew) { $backup[$full] = [pscustomobject]@{ Path = $t.Path; Name = $t.Name }; Save-Backup $backup.Values }
     try {

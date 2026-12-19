@@ -7,15 +7,14 @@
     Sets Group Policy registry values that cut telemetry and background activity:
     diagnostic data, app inventory, error reporting, activity history, Widgets,
     Edge background processes, efficiency mode, Copilot/AI, telemetry and promotions,
-    Delivery Optimization peering,
-    Start menu web suggestions, indexing on battery, Store auto-updates,
-    and the per-user tips/suggestions/promoted-app settings.
+    Delivery Optimization peering, Start menu web suggestions, indexing on battery,
+    Store auto-updates, and per-user tips/suggestions/promoted apps.
     Pen, touch and Windows Hello are not touched. Windows Update and Defender keep working:
-    Defender only stops uploading sample files, and only the optional AUOptions changes updates.
+    Defender only stops uploading sample files; only the optional AUOptions changes updates.
 
-    The previous state of every value is saved on the first run to
+    The original state of each value is saved before the first change to
     %ProgramData%\LeanWin\policies-backup.json and restored with -Undo.
-    HKCU values are written for the user running the script (run it from your own account).
+    HKCU values go to the user running the script: run it from your own account.
 
 .PARAMETER DryRun
     Show what would change without changing anything.
@@ -29,8 +28,8 @@
     KFMBlockOptIn, BrowserSignin.
 
 .PARAMETER AllowBackgroundApps
-    Package family names of Store apps that may still run in the background when
-    LetAppsRunInBackground is applied (written to LetAppsRunInBackground_ForceAllowTheseApps).
+    Package family names of Store apps still allowed in the background under
+    LetAppsRunInBackground (written to LetAppsRunInBackground_ForceAllowTheseApps).
     Find a name with: Get-AppxPackage *WhatsApp* | ForEach-Object PackageFamilyName
 
 .PARAMETER Exclude
@@ -83,7 +82,7 @@ $Core = @(
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'DoNotShowFeedbackNotifications' 1 'No feedback prompts'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat' 'AITEnable' 0 'Application telemetry off'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat' 'DisableInventory' 1 'Inventory Collector off (may be ignored on newest builds)'
-    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat' 'DisablePCA' 1 'Program Compatibility Assistant off (the PcaSvc start type cannot be kept: Windows resets it)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat' 'DisablePCA' 1 'Program Compatibility Assistant off (Windows resets the PcaSvc start type)'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\SQMClient\Windows' 'CEIPEnable' 0 'Customer Experience Improvement Program off'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting' 'Disabled' 1 'Windows Error Reporting off'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1 'Advertising ID off'
@@ -234,28 +233,22 @@ $Core = @(
 # Optional list (-IncludeOptional or -OptionalItem): each item has a trade-off.
 # ---------------------------------------------------------------------------
 $Optional = @(
-    # Store apps cannot run in the background: Phone Link, WhatsApp, Mail/Calendar, new Teams,
-    # Spotify (Store) etc. will NOT show notifications or sync until opened. Desktop apps are unaffected.
+    # Store apps (Phone Link, WhatsApp, new Teams, Spotify...) get no notifications or sync until opened.
+    # Desktop apps are unaffected.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground' 2 'Store apps: background execution denied'
-    # Windows Update finds updates but does not download them until you click "Download and install".
-    # Saves background downloads on battery; security updates then wait for you (check every 1-2 weeks).
+    # Updates download only when you click "Download and install". Security updates wait too: check every 1-2 weeks.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'AUOptions' 2 'Windows Update: notify before downloading'
-    # OneDrive stops syncing and disappears from the Explorer navigation pane; the local OneDrive folder
-    # stays. BEFORE applying: in OneDrive settings download all files (Files On-Demand placeholders will
-    # not open without sync) and turn off folder backup (Desktop/Documents would keep pointing into OneDrive).
+    # OneDrive stops syncing and leaves the Explorer pane; the local folder stays. First download all files
+    # (online-only files will not open) and turn off folder backup (Desktop/Documents would still point into OneDrive).
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 1 'OneDrive: file sync off (download all files and turn off folder backup first)'
-    # Location off for Windows and every app (sensors such as rotation and auto-brightness keep working).
-    # Breaks automatic time zone, Find My Device and weather/maps by location.
+    # Location off for Windows and all apps; rotation and auto-brightness sensors keep working.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation' 1 'Location off (no auto time zone, Find My Device, location in apps)'
-    # Start shows no Recommended section: recent files and new apps disappear from it.
     New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'HideRecommendedSection' 1 'Start: Recommended section hidden (no recent files there)'
-    # Online speech recognition off: dictation audio is no longer sent to Microsoft, but voice typing (Win+H)
-    # stops working. Voice Access and Live Captions run locally and keep working.
+    # Dictation audio is no longer sent to Microsoft. Voice Access and Live Captions run locally and keep working.
     New-Policy 'HKCU:\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy' 'HasAccepted' 0 'Online speech recognition off (voice typing with Win+H needs it)'
-    # OneDrive never offers (and cannot turn on) folder backup of Desktop/Documents/Pictures.
-    # Folders already backed up stay as they are.
+    # Folder backup of Desktop/Documents/Pictures cannot be turned on.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\OneDrive' 'KFMBlockOptIn' 1 'OneDrive: no folder backup prompts (existing folder backup keeps working)'
-    # Nobody can sign in to Edge: no sign-in/sync prompts, but also no sync of passwords, favorites and history.
+    # No sync of passwords, favorites and history.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BrowserSignin' 0 'Edge: browser sign-in off (no sign-in prompts, no sync)'
 )
 
@@ -325,7 +318,7 @@ if ($Undo) {
     }
     $backup = Read-Backup
     $failed = 0
-    $remaining = [ordered]@{}   # entries that stay in the backup (not selected by -Only, or failed)
+    $remaining = [ordered]@{}   # not selected by -Only, or failed
 
     foreach ($id in @($backup.Entries.Keys)) {
         $v = $backup.Entries[$id]
@@ -391,13 +384,13 @@ if ($AllowBackgroundApps) {
     }
 }
 
-# Keep the ORIGINAL state from the first run; later runs only add new values.
+# Keep originals from earlier runs; only new values are added.
 $backup = Read-Backup
 
 # Windows Insider builds require Optional diagnostic data; Required-only stops new flights.
 $selfHost = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\WindowsSelfHost\Applicability' -ErrorAction SilentlyContinue
 if ($selfHost -and ($selfHost.BranchName -or $selfHost.EnablePreviewBuilds)) {
-    Write-Warning "Windows Insider detected (channel: $($selfHost.BranchName)). AllowTelemetry is skipped, otherwise Insider builds stop arriving."
+    Write-Warning "Windows Insider detected (channel: $($selfHost.BranchName)). Skipping AllowTelemetry: Insider builds need optional diagnostic data."
     $plan = @($plan | Where-Object { $_.Name -ne 'AllowTelemetry' })
 }
 
@@ -417,7 +410,7 @@ foreach ($p in $plan) {
         continue
     }
 
-    # Save the original state BEFORE changing anything.
+    # Save the original state BEFORE changing.
     $dirty = $false
     $isNew = -not $backup.Entries.Contains($id)
     if ($isNew) {
@@ -443,8 +436,7 @@ foreach ($p in $plan) {
         if ($isNew) { $backup.Entries.Remove($id); Save-Backup $backup }   # nothing changed: not ours to undo
         Write-Warning "$($p.Path)\$($p.Name): $($_.Exception.Message)"
         if ($_.Exception.GetBaseException() -is [System.UnauthorizedAccessException]) {
-            # Windows' UserChoice Protection Driver (UCPD) blocks some values for PowerShell even as admin
-            # (e.g. Dsh\AllowNewsAndInterests); only Group Policy may write them.
+            # UCPD blocks some values (e.g. Dsh\AllowNewsAndInterests) for PowerShell, even as admin.
             Write-Warning '  Windows blocks scripted writes to this value. Set the same policy in gpedit.msc (see README).'
         }
     }

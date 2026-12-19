@@ -1,4 +1,4 @@
 @echo off
-rem Starts the LeanWin GUI (asks for administrator rights itself).
-rem "start" lets this window close at once; the GUI runs in a hidden PowerShell host.
+rem Starts the LeanWin GUI (it asks for admin rights itself).
+rem "start" closes this window at once; the GUI runs in a hidden PowerShell.
 start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%~dp0LeanWinGui.ps1"
