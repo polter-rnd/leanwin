@@ -99,7 +99,7 @@
       <TabItem Header="Службы">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindServices" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterServices" SelectedIndex="0" Width="150" Margin="0,0,8,0">
@@ -132,7 +132,7 @@
       <TabItem Header="Задачи">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindTasks" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterTasks" SelectedIndex="0" Width="150" Margin="0,0,8,0">
@@ -163,7 +163,7 @@
       <TabItem Header="Политики">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindPolicies" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterPolicies" SelectedIndex="0" Width="150" Margin="0,0,8,0">
@@ -206,20 +206,20 @@
       <TabItem Header="Приложения">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindApps" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterApps" SelectedIndex="0" Width="150" Margin="0,0,8,0">
                 <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
               </ComboBox>
-              <Button x:Name="BtnStoreApp" Content="Открыть выбранное в Store"/>
               <Button x:Name="BtnAllApps" Content="Отметить основные"/>
               <Button x:Name="BtnNoneApps" Content="Снять все" Margin="0"/>
             </StackPanel>
-            <CheckBox x:Name="ChkAllApps" DockPanel.Dock="Right" Content="Показать все установленные" Margin="0,0,16,0"/>
+            <CheckBox x:Name="ChkAllApps" DockPanel.Dock="Right" Content="Показать все установленные" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <TextBlock x:Name="SumApps" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = удалить у всех пользователей и из образа. Вернуть: выберите строку и нажмите «Открыть выбранное в Store». Серые строки защищены."/>
+          <Button x:Name="BtnStoreApp" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Content="Открыть выбранное в Store" Margin="0,8,0,0"/>
           <DataGrid x:Name="GridApps">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
@@ -302,7 +302,7 @@
       <!-- Snapshots -->
       <TabItem Header="Снимки">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
               <TextBlock Text="Метка:" VerticalAlignment="Center" Margin="0,0,8,0"/>
               <TextBox x:Name="SnapLabel" Width="160" Margin="0,0,8,0"/>
@@ -346,7 +346,7 @@
     <Border Grid.Row="2" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10" Margin="0,10,0,0">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
             <CheckBox x:Name="ChkSnapshot" Content="Снимок перед применением" IsChecked="True" Margin="0,0,16,0"/>
             <Button x:Name="BtnPreview" Content="Предпросмотр (DryRun)"/>
             <Button x:Name="BtnApply" Content="Применить" FontWeight="SemiBold" Margin="0"/>
