@@ -686,6 +686,7 @@ function Import-State {
 
 function Import-Snapshots {
     $dir = Join-Path $DataDir 'Snapshots'
+    $points = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | ForEach-Object Description)
     $rows = foreach ($d in @(Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'services.csv') })) {
         $info = $null
         try { $info = Get-Content (Join-Path $d.FullName 'info.json') -Raw | ConvertFrom-Json } catch { }
@@ -698,6 +699,7 @@ function Import-Snapshots {
             Date  = $when.ToString('yyyy-MM-dd HH:mm')
             Label = $(if ($info) { [string]$info.Label } else { '' })
             Build = $(if ($info) { [string]$info.Build } else { '' })
+            RestorePoint = $(if ($points -contains "LeanWin $($d.Name)") { 'есть' } else { '—' })
         }
     }
     $ui.GridSnapshots.ItemsSource = @($rows | Sort-Object When -Descending)   # newest first

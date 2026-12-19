@@ -316,6 +316,7 @@
               <DataGridTextColumn Header="Дата" Binding="{Binding Date}" Width="170" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="Метка" Binding="{Binding Label}" Width="*" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="Сборка" Binding="{Binding Build}" Width="110" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="Точка восстановления" Binding="{Binding RestorePoint}" Width="190" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
