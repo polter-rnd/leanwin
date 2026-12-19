@@ -215,11 +215,13 @@
               <Button x:Name="BtnAllApps" Content="Отметить основные"/>
               <Button x:Name="BtnNoneApps" Content="Снять все" Margin="0"/>
             </StackPanel>
-            <CheckBox x:Name="ChkAllApps" DockPanel.Dock="Right" Content="Показать все установленные" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <TextBlock x:Name="SumApps" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = удалить у всех пользователей и из образа. Вернуть: выберите строку и нажмите «Открыть выбранное в Store». Серые строки защищены."/>
-          <Button x:Name="BtnStoreApp" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Content="Открыть выбранное в Store" Margin="0,8,0,0"/>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="BtnStoreApp" Content="Открыть выбранное в Store" Margin="0,0,16,0"/>
+            <CheckBox x:Name="ChkAllApps" Content="Показать все установленные" VerticalAlignment="Center" Margin="0"/>
+          </StackPanel>
           <DataGrid x:Name="GridApps">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
