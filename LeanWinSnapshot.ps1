@@ -299,8 +299,10 @@ function Save-Snapshot([string]$Name, [bool]$RestorePoint = $true) {
     # Registry
     $keyRows = foreach ($k in $RegKeys) {
         $file = Join-Path $regDir ((Get-SafeName $k) + '.reg')
-        $null = & reg.exe export $k $file /y 2>&1
-        [pscustomobject]@{ Key = $k; Existed = ($LASTEXITCODE -eq 0); File = (Split-Path $file -Leaf) }
+        # Existence is checked on its own: a failed export must not read as "key did not exist".
+        $existed = Test-Path ('Registry::' + ($k -replace '^HKCU', 'HKEY_CURRENT_USER' -replace '^HKLM', 'HKEY_LOCAL_MACHINE'))
+        if ($existed) { $null = & reg.exe export $k $file /y 2>&1; if ($LASTEXITCODE -ne 0) { Write-Warning "  $k could not be exported" } }
+        [pscustomobject]@{ Key = $k; Existed = $existed; File = (Split-Path $file -Leaf) }
     }
     $keyRows | Export-Csv -Path "$dir\registry-keys.csv" -NoTypeInformation -Encoding UTF8
     Write-Host '  registry' -ForegroundColor Gray
@@ -396,12 +398,18 @@ function Restore-Snapshot([string]$Dir) {
         $regKey = $row.Key
         $regFile = Join-Path "$Dir\registry" $row.File
         $exact = $ExactKeys -contains $regKey
+        if ($row.Existed -eq 'True' -and -not (Test-Path $regFile)) { Write-Warning "Key $regKey was not exported in the snapshot - left as is."; continue }
         if ($row.Existed -eq 'True') {
             if ($exact) {
                 Invoke-Step "Registry (exact): $regKey" {
                     & reg.exe delete $regKey /f 2>&1 | Out-Null
                     & reg.exe import $regFile 2>&1 | Out-Null
-                    if ($LASTEXITCODE -ne 0) { throw 'reg import failed' }
+                    if ($LASTEXITCODE -ne 0) {
+                        # Put back what was there a moment ago (the pre-restore snapshot exported it).
+                        $preFile = Join-Path "$pre\registry" $row.File
+                        if ($pre -and (Test-Path $preFile)) { & reg.exe import $preFile 2>&1 | Out-Null }
+                        throw 'reg import failed; the key was put back as it was before the restore'
+                    }
                 }
             } else {
                 Invoke-Step "Registry (merge): $regKey" {
