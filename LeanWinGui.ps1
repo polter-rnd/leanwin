@@ -18,6 +18,7 @@
     Start with LeanWin.cmd, or:
       powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\LeanWinGui.ps1
     It asks for admin rights itself. Keep it in the same folder as the scripts.
+    UI text is in LeanWinGui.en.psd1 and LeanWinGui.ru.psd1 (EN/RU switch at the top right).
 
     Saved as UTF-8 with BOM: Windows PowerShell 5.1 reads files without BOM as ANSI.
 #>
@@ -42,28 +43,31 @@ $ScriptFiles = [ordered]@{
     Apps     = 'LeanWin-Apps.ps1'
 }
 $ListScripts  = @('Services', 'Tasks', 'Policies', 'Apps')
-$ScriptTitles = @{ Services = 'Службы'; Tasks = 'Задачи'; Policies = 'Политики'; Power = 'Питание'; Apps = 'Приложения' }
 $BgPolicyKey  = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy\LetAppsRunInBackground'
 $BgAllowKey   = $BgPolicyKey + '_ForceAllowTheseApps'
 
-# Power settings as LeanWin-Power.ps1 knows them (keys = its -Exclude / -Only names).
+# Power settings as LeanWin-Power.ps1 knows them (keys = its -Exclude / -Only names; label: PowerRow<Key>).
 # Group: core = applied by default (tick = keep), turbo = Turbo mode choice, option = switch.
 $PowerDefs = @(
-    [pscustomobject]@{ Key = 'EnergySaver';     Group = 'core';   NeedsHibernate = $false; Label = 'Energy Saver включается автоматически (%)' }
-    [pscustomobject]@{ Key = 'PcieAspm';        Group = 'core';   NeedsHibernate = $false; Label = 'PCI Express: максимальная экономия' }
-    [pscustomobject]@{ Key = 'UsbSuspend';      Group = 'core';   NeedsHibernate = $false; Label = 'USB: выборочная приостановка' }
-    [pscustomobject]@{ Key = 'WifiPower';       Group = 'core';   NeedsHibernate = $false; Label = 'Wi-Fi: максимальная экономия' }
-    [pscustomobject]@{ Key = 'GraphicsDC';      Group = 'core';   NeedsHibernate = $false; Label = 'Графика Intel на батарее: Maximum Battery Life' }
-    [pscustomobject]@{ Key = 'WakeTimers';      Group = 'core';   NeedsHibernate = $false; Label = 'Таймеры пробуждения на батарее: выкл.' }
-    [pscustomobject]@{ Key = 'MaintenanceWake'; Group = 'core';   NeedsHibernate = $false; Label = 'Обслуживание не будит ПК' }
-    [pscustomobject]@{ Key = 'HibernateIdle';   Group = 'core';   NeedsHibernate = $true;  Label = 'Гибернация после сна на батарее (с)' }
-    [pscustomobject]@{ Key = 'TurboDC';         Group = 'turbo';  NeedsHibernate = $false; Label = 'Turbo на батарее: выключен' }
-    [pscustomobject]@{ Key = 'EppDC';           Group = 'turbo';  NeedsHibernate = $false; Label = 'Turbo на батарее оставлен, EPP' }
-    [pscustomobject]@{ Key = 'LidHibernate';    Group = 'option'; NeedsHibernate = $true;  Label = 'Закрытие крышки на батарее: гибернация' }
-    [pscustomobject]@{ Key = 'NetStandby';      Group = 'option'; NeedsHibernate = $false; Label = 'Сеть во сне на батарее: выкл.' }
-    [pscustomobject]@{ Key = 'GraphicsAC';      Group = 'option'; NeedsHibernate = $false; Label = 'Графика Intel от сети: Maximum Performance' }
-    [pscustomobject]@{ Key = 'TurboAC';         Group = 'option'; NeedsHibernate = $false; Label = 'Turbo от сети: Aggressive' }
+    [pscustomobject]@{ Key = 'EnergySaver';     Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'PcieAspm';        Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'UsbSuspend';      Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'WifiPower';       Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'GraphicsDC';      Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'WakeTimers';      Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'MaintenanceWake'; Group = 'core';   NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'HibernateIdle';   Group = 'core';   NeedsHibernate = $true }
+    [pscustomobject]@{ Key = 'TurboDC';         Group = 'turbo';  NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'EppDC';           Group = 'turbo';  NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'LidHibernate';    Group = 'option'; NeedsHibernate = $true }
+    [pscustomobject]@{ Key = 'NetStandby';      Group = 'option'; NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'GraphicsAC';      Group = 'option'; NeedsHibernate = $false }
+    [pscustomobject]@{ Key = 'TurboAC';         Group = 'option'; NeedsHibernate = $false }
 )
+
+# UI text from LeanWinGui.<lang>.psd1; extra arguments fill {0}, {1}, ...
+# The table is read as $script:UiText so that a caller's local variable cannot hide it.
+function T([string]$Key) { if ($args.Count) { $script:UiText[$Key] -f $args } else { $script:UiText[$Key] } }
 
 # ===========================================================================
 # Pure logic: selection -> steps -> runner text. No WPF here.
@@ -117,16 +121,9 @@ function Get-PowerDiff($Opt, [hashtable]$PowerNow, [string[]]$AppliedKeys, [bool
             elseif ($null -eq $now -and $d.Key -ne 'MaintenanceWake') { 'absent' }
             elseif ($null -ne $now -and [int]$now -eq [int]$target) { 'ok' }
             else { 'apply' }
-        $text = switch ($kind) {
-            'revert' { 'будет откатано' }
-            'off'    { 'не трогаем' }
-            'nohib'  { 'пропуск: гибернация не full' }
-            'absent' { 'нет в системе' }
-            'ok'     { 'на месте' }
-            'apply'  { 'будет применено' }
-        }
+        $text = T (@{ revert = 'ActRevert'; off = 'ActOff'; nohib = 'StNoHib'; absent = 'StAbsent'; ok = 'StOK'; apply = 'ActApply' }[$kind])
         [pscustomobject]@{
-            Key = $d.Key; Label = $d.Label; Group = $d.Group
+            Key = $d.Key; Label = (T "PowerRow$($d.Key)"); Group = $d.Group
             Now = $(if ($null -eq $now) { '' } else { [string]$now })
             Target = $(if ($isDesired) { [string]$target } else { '' })
             ActionKind = $kind; ActionText = $text
@@ -180,15 +177,15 @@ function ConvertTo-RunPlan([hashtable]$Items, $Power, $Bg, [bool]$DryRun, [bool]
 
     foreach ($name in 'Services', 'Tasks', 'Policies', 'Power', 'Apps') {
         $file = $ScriptFiles[$name]
-        $title = $ScriptTitles[$name]
+        $title = T "Tab$name"
 
         if ($name -eq 'Power') {
             if (-not $Power) { continue }
             $pd = Get-PowerDiff $Power.Opt $Power.Now $Power.AppliedKeys $Power.HibernateFull
             if ($pd.Revert.Count) {
-                $steps.Add((New-Step "${title}: откат" $file ([ordered]@{ Undo = $true; Only = @(ConvertTo-Pattern $pd.Revert) })))
+                $steps.Add((New-Step (T 'StepRevert' $title) $file ([ordered]@{ Undo = $true; Only = @(ConvertTo-Pattern $pd.Revert) })))
             }
-            if ($pd.NeedApply) { $steps.Add((New-Step "${title}: применение" $file $pd.Params)) }
+            if ($pd.NeedApply) { $steps.Add((New-Step (T 'StepApply' $title) $file $pd.Params)) }
             continue
         }
 
@@ -227,17 +224,17 @@ function ConvertTo-RunPlan([hashtable]$Items, $Power, $Bg, [bool]$DryRun, [bool]
         if ($diff.Exclude.Count) { $p.Exclude = @(ConvertTo-Pattern $diff.Exclude) }
 
         if ($revert.Count) {
-            $steps.Add((New-Step "${title}: откат" $file ([ordered]@{ Undo = $true; Only = @(ConvertTo-Pattern ($revert | Sort-Object -Unique)) })))
+            $steps.Add((New-Step (T 'StepRevert' $title) $file ([ordered]@{ Undo = $true; Only = @(ConvertTo-Pattern ($revert | Sort-Object -Unique)) })))
         }
-        if ($needApply) { $steps.Add((New-Step "${title}: применение" $file $p)) }
+        if ($needApply) { $steps.Add((New-Step (T 'StepApply' $title) $file $p)) }
         if ($extraNames.Count) {
-            $steps.Add((New-Step "${title}: прочие установленные" $file ([ordered]@{ Name = @(ConvertTo-Pattern $extraNames) })))
+            $steps.Add((New-Step (T 'StepExtra' $title) $file ([ordered]@{ Name = @(ConvertTo-Pattern $extraNames) })))
         }
     }
 
     if ($DryRun) { foreach ($s in $steps) { $s.Params.DryRun = $true } }
     if ($SnapshotBefore -and -not $DryRun -and $steps.Count) {
-        $steps.Insert(0, (New-Step 'Снимок перед применением' $ScriptFiles.Snapshot ([ordered]@{ Label = 'gui-before-apply' })))
+        $steps.Insert(0, (New-Step (T 'ChkSnapshot') $ScriptFiles.Snapshot ([ordered]@{ Label = 'gui-before-apply' })))
     }
     return ,($steps.ToArray())
 }
@@ -351,26 +348,32 @@ function Get-InitialPowerOptions($Saved, [string[]]$AppliedKeys, $PowerRows) {
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 $isSta = [Threading.Thread]::CurrentThread.ApartmentState -eq 'STA'
+$argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$PSCommandPath`"")
 if (-not $isAdmin -or -not $isSta) {
-    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$PSCommandPath`"")
     if ($isAdmin) { Start-Process powershell.exe -ArgumentList $argList }
     else { Start-Process powershell.exe -ArgumentList $argList -Verb RunAs }
     return
 }
 
-$missing = @($ScriptFiles.Values | Where-Object { -not (Test-Path (Join-Path $Root $_)) })
+$missing = @(@($ScriptFiles.Values) + 'LeanWinGui.xaml', 'LeanWinGui.en.psd1', 'LeanWinGui.ru.psd1' | Where-Object { -not (Test-Path (Join-Path $Root $_)) })
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 if ($missing.Count) {
-    [System.Windows.MessageBox]::Show("Рядом с LeanWinGui.ps1 не найдены:`n$($missing -join "`n")`n`nПоложите все скрипты в одну папку.", 'LeanWin', 'OK', 'Error') | Out-Null
+    [System.Windows.MessageBox]::Show("Not found next to LeanWinGui.ps1:`n$($missing -join "`n")`n`nPut all the scripts in one folder.", 'LeanWin', 'OK', 'Error') | Out-Null
     return
 }
+
+# Language: the saved choice, else Russian on a Russian Windows, else English.
+$saved = $null
+if (Test-Path $SettingsFile) { try { $saved = Get-Content $SettingsFile -Raw | ConvertFrom-Json } catch { } }
+$script:Language = if ($saved.Language -in 'en', 'ru') { $saved.Language } elseif ((Get-UICulture).TwoLetterISOLanguageName -eq 'ru') { 'ru' } else { 'en' }
+$script:UiText = Import-PowerShellDataFile (Join-Path $Root "LeanWinGui.$script:Language.psd1")
 foreach ($d in $DataDir, $RunsDir, $LogsDir) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 
 # HKCU tweaks go to the GUI account's profile; warn if it is not the logged-on user.
 $sessionUser = (Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).UserName
 $runAsUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $UserWarning = if ($sessionUser -and $sessionUser -ne $runAsUser) {
-    " · ВНИМАНИЕ: GUI запущен от $runAsUser, а вошёл $sessionUser — настройки HKCU попадут в профиль $runAsUser"
+    T 'HdrUserWarning' $runAsUser $sessionUser
 } else { '' }
 
 # --- view-model classes --------------------------------------------------------
@@ -379,6 +382,8 @@ if (-not ('LeanWin.TweakItem' -as [type])) {
 using System.ComponentModel;
 namespace LeanWin {
     public class TweakItem : INotifyPropertyChanged {
+        public static System.Collections.Hashtable Text;   // UI strings, set from LeanWinGui.ps1
+        static string T(string key) { return (string)Text[key]; }
         public event PropertyChangedEventHandler PropertyChanged;
         void Raise(string name) { PropertyChangedEventHandler h = PropertyChanged; if (h != null) h(this, new PropertyChangedEventArgs(name)); }
         public string Script { get; set; }
@@ -400,20 +405,20 @@ namespace LeanWin {
         }
         public string OptionalText {
             get {
-                if (Group == "extra") return "доп.";
+                if (Group == "extra") return T("OptExtra");
                 if (Group == "protected") return "";
-                return Optional ? "опц." : "";
+                return Optional ? T("OptOptional") : "";
             }
         }
         public string StatusText {
             get {
                 switch (Status) {
-                    case "OK": return Script == "Apps" ? "удалено" : "на месте";
-                    case "DIFFERENT": return Script == "Apps" ? "вернулось" : "отличается";
-                    case "absent": return "нет в системе";
-                    case "present": return "установлено";
-                    case "skipped": return "пропуск (Insider)";
-                    case "protected": return "защищено";
+                    case "OK": return T(Script == "Apps" ? "StRemoved" : "StOK");
+                    case "DIFFERENT": return T(Script == "Apps" ? "StBack" : "StDifferent");
+                    case "absent": return T("StAbsent");
+                    case "present": return T("StPresent");
+                    case "skipped": return T("StSkipped");
+                    case "protected": return T("StProtected");
                     default: return Status;
                 }
             }
@@ -431,10 +436,10 @@ namespace LeanWin {
         public string ActionText {
             get {
                 switch (ActionKind) {
-                    case "apply": return Script == "Apps" ? "будет удалено" : "будет применено";
-                    case "revert": return "будет откатано";
-                    case "store": return "вернуть через Store";
-                    default: return Selected ? "" : "не трогаем";
+                    case "apply": return T(Script == "Apps" ? "ActRemove" : "ActApply");
+                    case "revert": return T("ActRevert");
+                    case "store": return T("ActStore");
+                    default: return Selected ? "" : T("ActOff");
                 }
             }
         }
@@ -442,10 +447,13 @@ namespace LeanWin {
 }
 '@
 }
+[LeanWin.TweakItem]::Text = $script:UiText
 
 # --- window ----------------------------------------------------------------------
+# {T:Key} in the XAML is replaced with the text before parsing.
 $xamlPath = Join-Path $Root 'LeanWinGui.xaml'
 $xamlText = [System.IO.File]::ReadAllText($xamlPath, [System.Text.Encoding]::UTF8)
+$xamlText = [regex]::Replace($xamlText, '\{T:(\w+)\}', { param($m) [Security.SecurityElement]::Escape($script:UiText[$m.Groups[1].Value]) })
 $Win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xamlText)))
 $ui = @{}
 foreach ($m in [regex]::Matches($xamlText, 'x:Name="([^"]+)"')) { $ui[$m.Groups[1].Value] = $Win.FindName($m.Groups[1].Value) }
@@ -485,26 +493,23 @@ function Update-AppsVisibility {
     } finally { $script:Loading = $was }
 }
 
-function Read-GuiSettings {
-    if (-not (Test-Path $SettingsFile)) { return $null }
-    try { return (Get-Content $SettingsFile -Raw | ConvertFrom-Json) } catch { return $null }
-}
-
 function Save-GuiSettings {
-    if (-not $script:State) { return }   # controls not filled yet: would save empty ticks
     try {
-        $opt = Get-PowerOptionsFromUi
-        [pscustomobject]@{
-            Selected       = [pscustomobject]$script:Selection
-            Power          = $opt
-            BackgroundApps = @($script:BgDesired)
-            SnapshotBefore = [bool]$ui.ChkSnapshot.IsChecked
-            CheckCpu       = $ui.CheckCpu.Text
-        } | ConvertTo-Json -Depth 5 | Set-Content -Path $SettingsFile -Encoding UTF8
+        # Before the state is loaded the controls are empty: keep the saved values, only the language changes.
+        $o = if ($script:State) {
+            [pscustomobject]@{
+                Selected       = [pscustomobject]$script:Selection
+                Power          = Get-PowerOptionsFromUi
+                BackgroundApps = @($script:BgDesired)
+                SnapshotBefore = [bool]$ui.ChkSnapshot.IsChecked
+                CheckCpu       = $ui.CheckCpu.Text
+            }
+        } elseif ($saved) { $saved } else { [pscustomobject]@{} }
+        $o | Add-Member -Force -NotePropertyName Language -NotePropertyValue $script:Language
+        $o | ConvertTo-Json -Depth 5 | Set-Content -Path $SettingsFile -Encoding UTF8
     } catch { }
 }
 
-$saved = Read-GuiSettings
 if ($saved) {
     if ($saved.Selected) { foreach ($p in $saved.Selected.PSObject.Properties) { $script:Selection[$p.Name] = [bool]$p.Value } }
     if ($null -ne $saved.BackgroundApps) { $script:BgDesired = @($saved.BackgroundApps) }   # an empty list is a choice too
@@ -516,7 +521,7 @@ function Set-Status([string]$Text) { $ui.TxtStatus.Text = $Text }
 
 function Set-Busy([bool]$Busy) {
     foreach ($n in 'BtnApply', 'BtnPreview', 'BtnRefresh', 'BtnSnapSave', 'BtnSnapCompare', 'BtnSnapRestore',
-                   'BtnSnapRemove', 'BtnCheckRun') { $ui[$n].IsEnabled = -not $Busy }
+                   'BtnSnapRemove', 'BtnCheckRun', 'CmbLang') { $ui[$n].IsEnabled = -not $Busy }
 }
 
 function Get-IntBox($Box, [int]$Min, [int]$Max, [int]$Default, [string]$Name) {
@@ -538,7 +543,7 @@ function Get-PowerOptionsFromUi {
     foreach ($k in $PowerBoxes.Keys) { $core[$k] = [bool]$ui[$PowerBoxes[$k]].IsChecked }
     [pscustomobject]@{
         EnergySaverPercent  = Get-IntBox $ui.PwEnergySaverValue 0 100 40 'Energy Saver %'
-        HibernateMinutes    = Get-IntBox $ui.PwHibernateValue 1 1440 60 'гибернация, мин'
+        HibernateMinutes    = Get-IntBox $ui.PwHibernateValue 1 1440 60 (T 'InputHibernate')
         Epp                 = Get-IntBox $ui.PwEppValue 0 100 75 'EPP'
         KeepTurbo           = [bool]$ui.PwTurboKeep.IsChecked
         HibernateOnLid      = [bool]$ui.PwLidHibernate.IsChecked
@@ -593,7 +598,7 @@ function Get-CurrentPlan([bool]$DryRun) {
 function Test-PowerInputs {
     $null = Get-PowerOptionsFromUi
     if (-not $script:InvalidInputs.Count) { return $true }
-    Set-Status ('Исправьте значения на вкладке «Питание»: ' + ($script:InvalidInputs -join ', '))
+    Set-Status (T 'StatusFixPower' ($script:InvalidInputs -join ', '))
     return $false
 }
 
@@ -604,10 +609,10 @@ function Update-Summaries {
         $ok = @($relevant | Where-Object { $_.Status -eq 'OK' }).Count
         $apply = @($items | Where-Object { $_.ActionKind -eq 'apply' }).Count
         $revert = @($items | Where-Object { $_.ActionKind -eq 'revert' }).Count
-        $text = "$ok из $($relevant.Count) отмеченных на месте"
-        if ($apply)  { $text += " · будет применено: $apply" }
-        if ($revert) { $text += " · будет откатано: $revert" }
-        if ($s -eq 'Apps') { $store = @($items | Where-Object { $_.ActionKind -eq 'store' }).Count; if ($store) { $text += " · вернуть через Store: $store" } }
+        $text = T 'SumPlaced' $ok $relevant.Count
+        if ($apply)  { $text += T 'SumApply' $apply }
+        if ($revert) { $text += T 'SumRevert' $revert }
+        if ($s -eq 'Apps') { $store = @($items | Where-Object { $_.ActionKind -eq 'store' }).Count; if ($store) { $text += T 'SumStore' $store } }
         $ui["Sum$s"].Text = $text
     }
 }
@@ -623,10 +628,10 @@ function Update-Preview {
     $plan = Get-CurrentPlan $false
     $work = @($plan | Where-Object { $_.Script -ne $ScriptFiles.Snapshot })
     if ($work.Count) {
-        $ui.TxtPlanSummary.Text = "Будет выполнено шагов: $($work.Count)"
+        $ui.TxtPlanSummary.Text = T 'PlanSteps' $work.Count
         $ui.TxtCommands.Text = (@($plan | ForEach-Object { "# $($_.Title)`r`n" + (Format-StepCommand $_) }) -join "`r`n")
     } else {
-        $ui.TxtPlanSummary.Text = 'Всё отмеченное уже на месте — применять нечего.'
+        $ui.TxtPlanSummary.Text = T 'PlanNothing'
         $ui.TxtCommands.Text = ''
     }
 }
@@ -641,7 +646,7 @@ function Add-ItemHandler($Item) {
 }
 
 function Import-State {
-    if (-not (Test-Path $StateFile)) { Set-Status 'Не удалось прочитать состояние (LeanWinCheck не создал файл).'; return }
+    if (-not (Test-Path $StateFile)) { Set-Status (T 'StatusNoState'); return }
     $st = Get-Content $StateFile -Raw | ConvertFrom-Json
     $first = -not $script:State   # later refreshes keep the power options the user set
     $script:State = $st
@@ -673,14 +678,14 @@ function Import-State {
     if ($null -eq $script:BgDesired) { $script:BgDesired = @($st.BackgroundApps.Allowed | Where-Object { $_ }) }
 
     if ($st.Hibernate -ne 'full') {
-        $ui.PwHibernateHint.Text = "Гибернация: $($st.Hibernate), её настройки будут пропущены. Включить: powercfg /h /type full (PowerShell от администратора)."
+        $ui.PwHibernateHint.Text = T 'HibHint' $st.Hibernate
         $ui.PwHibernateHint.Visibility = 'Visible'
     } else { $ui.PwHibernateHint.Visibility = 'Collapsed' }
 
     $sys = $st.System
-    $ui.TxtSystem.Text = "$($sys.Product) $($sys.Version), сборка $($sys.Build) · $($sys.Model)" + $(if ($sys.Insider) { ' · Insider' } else { '' })
-    $ui.TxtPowerMode.Text = if ($st.PowerMode) { "Режим питания: на батарее «$($st.PowerMode.Battery)», от сети «$($st.PowerMode.PluggedIn)»" } else { '' }
-    $ui.TxtUpdated.Text = "Состояние обновлено: $((Get-Date).ToString('HH:mm:ss'))$UserWarning"
+    $ui.TxtSystem.Text = (T 'HdrSystem' $sys.Product $sys.Version $sys.Build $sys.Model) + $(if ($sys.Insider) { ' · Insider' } else { '' })
+    $ui.TxtPowerMode.Text = if ($st.PowerMode) { T 'HdrPowerMode' $st.PowerMode.Battery $st.PowerMode.PluggedIn } else { '' }
+    $ui.TxtUpdated.Text = (T 'HdrUpdated' (Get-Date).ToString('HH:mm:ss')) + $UserWarning
     Import-Snapshots
     Update-Preview
 }
@@ -700,7 +705,7 @@ function Import-Snapshots {
             Date  = $when.ToString('yyyy-MM-dd HH:mm')
             Label = $(if ($info) { [string]$info.Label } else { '' })
             Build = $(if ($info) { [string]$info.Build } else { '' })
-            RestorePoint = $(if ($points -contains "LeanWin $($d.Name)") { 'есть' } else { '—' })
+            RestorePoint = $(if ($points -contains "LeanWin $($d.Name)") { T 'RpYes' } else { '—' })
         }
     }
     $ui.GridSnapshots.ItemsSource = @($rows | Sort-Object When -Descending)   # newest first
@@ -715,15 +720,15 @@ function Start-StateRefresh {
     $null = $script:Proc.Handle   # keeps ExitCode readable after exit
     $script:ProcKind = 'state'
     Set-Busy $true
-    Set-Status 'Читаю текущее состояние (LeanWinCheck)...'
+    Set-Status (T 'StatusReading')
 }
 
 # -ChangesState: the run changes tweaks, so state is re-read after it. Otherwise only the
 # snapshot list is refreshed.
 function Start-Runner($Steps, [string]$Title, [switch]$ChangesState) {
-    if ($script:Proc -and -not $script:Proc.HasExited) { Set-Status 'Дождитесь окончания текущего запуска.'; return }
+    if ($script:Proc -and -not $script:Proc.HasExited) { Set-Status (T 'StatusWait'); return }
     $steps = @($Steps)
-    if (-not $steps.Count) { Set-Status 'Нечего выполнять.'; return }
+    if (-not $steps.Count) { Set-Status (T 'StatusNothingToRun'); return }
     $ts = Get-Date -Format 'yyyyMMdd-HHmmss'
     $runner = Join-Path $RunsDir "run-$ts.ps1"
     $log = Join-Path $LogsDir "run-$ts.log"
@@ -735,7 +740,7 @@ function Start-Runner($Steps, [string]$Title, [switch]$ChangesState) {
     $script:LastLog = $log
     Save-GuiSettings
     Set-Busy $true
-    Set-Status "Выполняется в отдельном окне: $Title. Команды: $runner"
+    Set-Status (T 'StatusRunning' $Title $runner)
 }
 
 # --- timer: polls the running process ------------------------------------------------
@@ -748,11 +753,11 @@ $Timer.Add_Tick({
     $script:Proc = $null; $script:ProcKind = $null
     Set-Busy $false
     if ($kind -eq 'state') {
-        try { Import-State; Set-Status 'Готово. Отметьте нужное и нажмите «Предпросмотр» или «Применить».' }
-        catch { Set-Status "Ошибка чтения состояния: $($_.Exception.Message)" }
+        try { Import-State; Set-Status (T 'StatusReady') }
+        catch { Set-Status (T 'StatusStateError' $_.Exception.Message) }
     } else {
-        $res = switch ($code) { 0 { 'без ошибок' } 2 { 'с предупреждениями (см. окно и лог)' } default { "с ошибками (код $code)" } }
-        Set-Status "Запуск завершён $res. Лог: $script:LastLog"
+        $res = switch ($code) { 0 { T 'ResOk' } 2 { T 'ResWarn' } default { T 'ResError' $code } }
+        Set-Status (T 'StatusFinished' $res $script:LastLog)
         if ($kind -eq 'run') { Start-StateRefresh } else { Import-Snapshots }
     }
 })
@@ -761,10 +766,17 @@ $Timer.Start()
 # --- events ------------------------------------------------------------------------------
 $ui.BtnRefresh.Add_Click({ Start-StateRefresh })
 $ui.BtnDataFolder.Add_Click({ Start-Process explorer.exe $DataDir })
+$ui.CmbLang.SelectedIndex = [int]($script:Language -eq 'ru')
+$ui.CmbLang.Add_SelectionChanged({
+    # Reopen the GUI in the chosen language; closing saves ticks and the language first.
+    $script:Language = @('en', 'ru')[$ui.CmbLang.SelectedIndex]
+    $Win.Close()
+    Start-Process powershell.exe -ArgumentList $argList
+})
 $ui.BtnLastLog.Add_Click({
     $last = if ($script:LastLog -and (Test-Path $script:LastLog)) { $script:LastLog } else {
         Get-ChildItem $LogsDir -Filter 'run-*.log' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName }
-    if ($last) { Start-Process notepad.exe "`"$last`"" } else { Set-Status 'Логов пока нет.' }
+    if ($last) { Start-Process notepad.exe "`"$last`"" } else { Set-Status (T 'StatusNoLogs') }
 })
 
 # Rows ticked or unticked after choosing a filter stay until the filter changes again.
@@ -823,8 +835,8 @@ $ui.BgPanel.Add_Expanded({
     $known = @($script:BgDesired)
     foreach ($p in $pkgs) { Add-BgApp "$($p.Name)   ($($p.PackageFamilyName))" $p.PackageFamilyName ($known -contains $p.PackageFamilyName) }
     # Exceptions that are no longer installed stay in the list, so they can be unticked.
-    foreach ($pfn in $known | Where-Object { $pkgs.PackageFamilyName -notcontains $_ }) { Add-BgApp "$pfn   (не установлено)" $pfn $true }
-    Set-Status "Store-приложений: $($pkgs.Count). Отметьте те, которым нужен фон."
+    foreach ($pfn in $known | Where-Object { $pkgs.PackageFamilyName -notcontains $_ }) { Add-BgApp (T 'BgNotInstalled' $pfn) $pfn $true }
+    Set-Status (T 'StatusBgApps' $pkgs.Count)
 })
 
 $ui.ChkAllApps.Add_Checked({ Update-AppsVisibility; Update-Preview })
@@ -832,7 +844,7 @@ $ui.ChkAllApps.Add_Unchecked({ Update-AppsVisibility; Update-Preview })
 
 $ui.BtnStoreApp.Add_Click({
     $it = $ui.GridApps.SelectedItem
-    if (-not $it) { Set-Status 'Выберите строку приложения.'; return }
+    if (-not $it) { Set-Status (T 'StatusSelectApp'); return }
     $uri = if ($it.PackageFamilyName) { "ms-windows-store://pdp/?PFN=$($it.PackageFamilyName)" } else { "ms-windows-store://search/?query=$([uri]::EscapeDataString($it.Item))" }
     Start-Process $uri
 })
@@ -840,60 +852,60 @@ $ui.BtnStoreApp.Add_Click({
 $ui.BtnPreview.Add_Click({
     if (-not (Test-PowerInputs)) { return }
     $plan = Get-CurrentPlan $true
-    if (-not @($plan).Count) { Set-Status 'Применять нечего: всё отмеченное уже на месте.'; return }
-    Start-Runner $plan 'предпросмотр (DryRun)'
+    if (-not @($plan).Count) { Set-Status (T 'StatusNothingToApply'); return }
+    Start-Runner $plan (T 'RunPreview')
 })
 
 $ui.BtnApply.Add_Click({
     if (-not (Test-PowerInputs)) { return }
     $plan = Get-CurrentPlan $false
-    if (-not @($plan | Where-Object { $_.Script -ne $ScriptFiles.Snapshot }).Count) { Set-Status 'Применять нечего: всё отмеченное уже на месте.'; return }
+    if (-not @($plan | Where-Object { $_.Script -ne $ScriptFiles.Snapshot }).Count) { Set-Status (T 'StatusNothingToApply'); return }
     if (@($plan | Where-Object { $_.Script -eq $ScriptFiles.Apps }).Count) {
         $names = @($Collections.Apps | Where-Object { $_.ActionKind -eq 'apply' } | ForEach-Object Item)
-        $r = [System.Windows.MessageBox]::Show("Будут удалены приложения (скрипт их не вернёт):`n`n$($names -join "`n")`n`nПродолжить?", 'LeanWin', 'YesNo', 'Warning')
+        $r = [System.Windows.MessageBox]::Show((T 'MsgRemoveApps' ($names -join "`n")), 'LeanWin', 'YesNo', 'Warning')
         if ($r -ne 'Yes') { return }
     }
-    Start-Runner $plan 'применение' -ChangesState
+    Start-Runner $plan (T 'RunApply') -ChangesState
 })
 
 function Get-SelectedSnapshots { @($ui.GridSnapshots.SelectedItems | ForEach-Object Name) }
 
 $ui.BtnSnapSave.Add_Click({
     $p = [ordered]@{}; if ($ui.SnapLabel.Text.Trim()) { $p.Label = $ui.SnapLabel.Text.Trim() }
-    Start-Runner @(New-Step 'Снимок' $ScriptFiles.Snapshot $p) 'снимок'
+    Start-Runner @(New-Step (T 'RunSnapshot') $ScriptFiles.Snapshot $p) (T 'RunSnapshot')
 })
 $ui.BtnSnapCompare.Add_Click({
     $sel = Get-SelectedSnapshots
-    if ($sel.Count -lt 1 -or $sel.Count -gt 2) { Set-Status 'Выберите один снимок (сравнение с текущим состоянием) или два.'; return }
+    if ($sel.Count -lt 1 -or $sel.Count -gt 2) { Set-Status (T 'StatusSelectCompare'); return }
     $sorted = @($sel | Sort-Object)
     $p = [ordered]@{ Mode = 'Compare'; Before = $sorted[0] }
     if ($sorted.Count -eq 2) { $p.After = $sorted[1] }
-    Start-Runner @(New-Step 'Сравнение снимков' $ScriptFiles.Snapshot $p) 'сравнение снимков'
+    Start-Runner @(New-Step (T 'RunCompare') $ScriptFiles.Snapshot $p) (T 'RunCompare')
 })
 $ui.BtnSnapRestore.Add_Click({
     $sel = Get-SelectedSnapshots
-    if ($sel.Count -ne 1) { Set-Status 'Для восстановления выберите ровно один снимок.'; return }
+    if ($sel.Count -ne 1) { Set-Status (T 'StatusSelectRestore'); return }
     $p = [ordered]@{ Mode = 'Restore'; Snapshot = $sel[0] }
     if ($ui.SnapDryRun.IsChecked) { $p.DryRun = $true }
     else {
-        $r = [System.Windows.MessageBox]::Show("Восстановить состояние из снимка $($sel[0])?`nТекущее состояние сначала сохранится в снимок pre-restore-*.", 'LeanWin', 'YesNo', 'Question')
+        $r = [System.Windows.MessageBox]::Show((T 'MsgRestore' $sel[0]), 'LeanWin', 'YesNo', 'Question')
         if ($r -ne 'Yes') { return }
     }
-    Start-Runner @(New-Step 'Восстановление из снимка' $ScriptFiles.Snapshot $p) 'восстановление снимка' -ChangesState:(-not $p.Contains('DryRun'))
+    Start-Runner @(New-Step (T 'RunRestore') $ScriptFiles.Snapshot $p) (T 'RunRestore') -ChangesState:(-not $p.Contains('DryRun'))
 })
 $ui.BtnSnapRemove.Add_Click({
     $sel = Get-SelectedSnapshots
-    if (-not $sel.Count) { Set-Status 'Выберите снимки для удаления.'; return }
-    $r = [System.Windows.MessageBox]::Show("Удалить снимки вместе с их точками восстановления?`n`n$($sel -join "`n")", 'LeanWin', 'YesNo', 'Warning')
+    if (-not $sel.Count) { Set-Status (T 'StatusSelectRemove'); return }
+    $r = [System.Windows.MessageBox]::Show((T 'MsgRemoveSnapshots' ($sel -join "`n")), 'LeanWin', 'YesNo', 'Warning')
     if ($r -ne 'Yes') { return }
-    $steps = @($sel | ForEach-Object { New-Step "Удаление снимка $_" $ScriptFiles.Snapshot ([ordered]@{ Mode = 'Remove'; Snapshot = $_; Force = $true }) })
-    Start-Runner $steps 'удаление снимков'
+    $steps = @($sel | ForEach-Object { New-Step (T 'StepRemove' $_) $ScriptFiles.Snapshot ([ordered]@{ Mode = 'Remove'; Snapshot = $_; Force = $true }) })
+    Start-Runner $steps (T 'RunRemove')
 })
 
 $ui.BtnCheckRun.Add_Click({
     $p = [ordered]@{ CpuSeconds = (Get-IntBox $ui.CheckCpu 0 600 30) }
     if ($ui.CheckReports.IsChecked) { $p.Reports = $true }
-    Start-Runner @(New-Step 'Проверка LeanWinCheck' $ScriptFiles.Check $p) 'проверка'
+    Start-Runner @(New-Step (T 'RunCheck') $ScriptFiles.Check $p) (T 'RunCheck')
 })
 
 $Win.Add_ContentRendered({ Start-StateRefresh })

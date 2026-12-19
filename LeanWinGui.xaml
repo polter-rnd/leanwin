@@ -81,12 +81,13 @@
     <Border Grid.Row="0" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="12,8" Margin="0,0,0,10">
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnRefresh" Content="Обновить состояние"/>
-          <Button x:Name="BtnDataFolder" Content="Папка данных"/>
-          <Button x:Name="BtnLastLog" Content="Последний лог" Margin="0"/>
+          <Button x:Name="BtnRefresh" Content="{T:BtnRefresh}"/>
+          <Button x:Name="BtnDataFolder" Content="{T:BtnDataFolder}"/>
+          <Button x:Name="BtnLastLog" Content="{T:BtnLastLog}" Margin="0"/>
+          <ComboBox x:Name="CmbLang" Width="64" Margin="8,0,0,0"><ComboBoxItem Content="EN"/><ComboBoxItem Content="RU"/></ComboBox>
         </StackPanel>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock x:Name="TxtSystem" FontWeight="SemiBold" Text="Загрузка состояния..."/>
+          <TextBlock x:Name="TxtSystem" FontWeight="SemiBold" Text="{T:TxtLoading}"/>
           <TextBlock x:Name="TxtPowerMode" Foreground="#444"/>
           <TextBlock x:Name="TxtUpdated" Foreground="#777" FontSize="13"/>
         </StackPanel>
@@ -96,88 +97,88 @@
     <TabControl Grid.Row="1" Padding="10">
 
       <!-- Services -->
-      <TabItem Header="Службы">
+      <TabItem Header="{T:TabServices}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="{T:Search}" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindServices" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterServices" SelectedIndex="0" Width="150" Margin="0,0,8,0">
-                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+                <ComboBoxItem Content="{T:FilterAll}"/><ComboBoxItem Content="{T:FilterChecked}"/><ComboBoxItem Content="{T:FilterUnchecked}"/>
               </ComboBox>
-              <Button x:Name="BtnAllServices" Content="Отметить основные"/>
-              <Button x:Name="BtnNoneServices" Content="Снять все" Margin="0"/>
+              <Button x:Name="BtnAllServices" Content="{T:BtnAll}"/>
+              <Button x:Name="BtnNoneServices" Content="{T:BtnNone}" Margin="0"/>
             </StackPanel>
             <TextBlock x:Name="SumServices" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = служба в режиме «Нужно». Снятая галочка у изменённой службы вернёт исходный режим запуска."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{T:HintServices}"/>
           <DataGrid x:Name="GridServices">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Служба" Binding="{Binding Item}" Width="190" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColService}" Binding="{Binding Item}" Width="190" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNote}" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="130" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Нужно" Binding="{Binding Expected}" Width="100" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="160" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNow}" Binding="{Binding Now}" Width="130" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColTarget}" Binding="{Binding Expected}" Width="100" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColStatus}" Binding="{Binding StatusText}" Width="120" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="{T:ColAction}" Binding="{Binding ActionText}" Width="160" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
       </TabItem>
 
       <!-- Tasks -->
-      <TabItem Header="Задачи">
+      <TabItem Header="{T:TabTasks}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="{T:Search}" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindTasks" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterTasks" SelectedIndex="0" Width="150" Margin="0,0,8,0">
-                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+                <ComboBoxItem Content="{T:FilterAll}"/><ComboBoxItem Content="{T:FilterChecked}"/><ComboBoxItem Content="{T:FilterUnchecked}"/>
               </ComboBox>
-              <Button x:Name="BtnAllTasks" Content="Отметить основные"/>
-              <Button x:Name="BtnNoneTasks" Content="Снять все" Margin="0"/>
+              <Button x:Name="BtnAllTasks" Content="{T:BtnAll}"/>
+              <Button x:Name="BtnNoneTasks" Content="{T:BtnNone}" Margin="0"/>
             </StackPanel>
             <TextBlock x:Name="SumTasks" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = задача выключена. Снятая галочка у выключенной скриптом задачи включит её снова. Microsoft Compatibility Appraiser нужен для перехода на новую версию Windows."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{T:HintTasks}"/>
           <DataGrid x:Name="GridTasks">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Задача" Binding="{Binding Item}" Width="2*" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="1.5*" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="100" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="120" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="160" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColTask}" Binding="{Binding Item}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNote}" Binding="{Binding Note}" Width="1.5*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNow}" Binding="{Binding Now}" Width="100" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColStatus}" Binding="{Binding StatusText}" Width="120" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="{T:ColAction}" Binding="{Binding ActionText}" Width="160" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
       </TabItem>
 
       <!-- Policies -->
-      <TabItem Header="Политики">
+      <TabItem Header="{T:TabPolicies}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="{T:Search}" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindPolicies" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterPolicies" SelectedIndex="0" Width="150" Margin="0,0,8,0">
-                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+                <ComboBoxItem Content="{T:FilterAll}"/><ComboBoxItem Content="{T:FilterChecked}"/><ComboBoxItem Content="{T:FilterUnchecked}"/>
               </ComboBox>
-              <Button x:Name="BtnAllPolicies" Content="Отметить основные"/>
-              <Button x:Name="BtnNonePolicies" Content="Снять все" Margin="0"/>
+              <Button x:Name="BtnAllPolicies" Content="{T:BtnAll}"/>
+              <Button x:Name="BtnNonePolicies" Content="{T:BtnNone}" Margin="0"/>
             </StackPanel>
             <TextBlock x:Name="SumPolicies" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
           <Expander x:Name="BgPanel" IsEnabled="False" DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10,6" Margin="0,10,0,0">
-            <Expander.Header><TextBlock FontWeight="SemiBold" Text="Фоновые приложения: исключения (нужна политика LetAppsRunInBackground)"/></Expander.Header>
+            <Expander.Header><TextBlock FontWeight="SemiBold" Text="{T:BgHeader}"/></Expander.Header>
             <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Политика LetAppsRunInBackground запрещает фон Store-приложениям. Отмеченным здесь он разрешён (уведомления, синхронизация)."/>
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{T:HintBgApps}"/>
               <ListBox x:Name="ListBgApps" Height="130">
                 <ListBox.ItemTemplate>
                   <DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Content="{Binding Item}" Margin="0,2"/></DataTemplate>
@@ -190,59 +191,59 @@
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Значение" Binding="{Binding Item}" Width="1.2*" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColValue}" Binding="{Binding Item}" Width="1.2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNote}" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="90" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Нужно" Binding="{Binding Expected}" Width="70" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="110" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="150" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNow}" Binding="{Binding Now}" Width="90" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColTarget}" Binding="{Binding Expected}" Width="70" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColStatus}" Binding="{Binding StatusText}" Width="110" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="{T:ColAction}" Binding="{Binding ActionText}" Width="150" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
       </TabItem>
 
       <!-- Apps -->
-      <TabItem Header="Приложения">
+      <TabItem Header="{T:TabApps}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="{T:Search}" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <TextBox x:Name="FindApps" Width="180" Margin="0,0,8,0"/>
               <ComboBox x:Name="FilterApps" SelectedIndex="0" Width="150" Margin="0,0,8,0">
-                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+                <ComboBoxItem Content="{T:FilterAll}"/><ComboBoxItem Content="{T:FilterChecked}"/><ComboBoxItem Content="{T:FilterUnchecked}"/>
               </ComboBox>
-              <Button x:Name="BtnAllApps" Content="Отметить основные"/>
-              <Button x:Name="BtnNoneApps" Content="Снять все" Margin="0"/>
+              <Button x:Name="BtnAllApps" Content="{T:BtnAll}"/>
+              <Button x:Name="BtnNoneApps" Content="{T:BtnNone}" Margin="0"/>
             </StackPanel>
             <TextBlock x:Name="SumApps" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Галочка = удалить у всех пользователей и из образа. Вернуть: выберите строку и нажмите «Открыть выбранное в Store». Серые строки защищены."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{T:HintApps}"/>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-            <Button x:Name="BtnStoreApp" Content="Открыть выбранное в Store" Margin="0,0,16,0"/>
-            <CheckBox x:Name="ChkAllApps" Content="Показать все установленные" VerticalAlignment="Center" Margin="0"/>
+            <Button x:Name="BtnStoreApp" Content="{T:BtnStoreApp}" Margin="0,0,16,0"/>
+            <CheckBox x:Name="ChkAllApps" Content="{T:ChkAllApps}" VerticalAlignment="Center" Margin="0"/>
           </StackPanel>
           <DataGrid x:Name="GridApps">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" HorizontalAlignment="Center" Margin="0"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Пакет" Binding="{Binding Item}" Width="1.3*" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Описание" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColPackage}" Binding="{Binding Item}" Width="1.3*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNote}" Binding="{Binding Note}" Width="2*" ElementStyle="{StaticResource Cell}"/>
               <DataGridTextColumn Header="" Binding="{Binding OptionalText}" Width="50" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="160" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="110" ElementStyle="{StaticResource StatusCell}"/>
-              <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="170" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColNow}" Binding="{Binding Now}" Width="160" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColStatus}" Binding="{Binding StatusText}" Width="110" ElementStyle="{StaticResource StatusCell}"/>
+              <DataGridTextColumn Header="{T:ColAction}" Binding="{Binding ActionText}" Width="170" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
       </TabItem>
 
       <!-- Power -->
-      <TabItem Header="Питание">
+      <TabItem Header="{T:TabPower}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
-            <TextBlock Style="{StaticResource Hint}" Text="Всё, кроме блока «От сети», действует только на батарее. Снятая галочка у применённой настройки вернёт исходное значение."/>
+            <TextBlock Style="{StaticResource Hint}" Text="{T:HintPower}"/>
             <TextBlock x:Name="PwHibernateHint" Foreground="#B25E00" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
             <Grid>
               <Grid.ColumnDefinitions>
@@ -251,50 +252,50 @@
                 <ColumnDefinition Width="*"/>
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="0">
-                <TextBlock FontWeight="SemiBold" Text="На батарее" Margin="0,0,0,4"/>
+                <TextBlock FontWeight="SemiBold" Text="{T:PowerOnBattery}" Margin="0,0,0,4"/>
                 <StackPanel Orientation="Horizontal">
-                  <CheckBox x:Name="PwEnergySaver" Content="Energy Saver включается при"/>
+                  <CheckBox x:Name="PwEnergySaver" Content="{T:PwEnergySaver}"/>
                   <TextBox x:Name="PwEnergySaverValue" Width="60" Margin="8,0,4,0"/>
                   <TextBlock Text="%" VerticalAlignment="Center"/>
                 </StackPanel>
-                <CheckBox x:Name="PwPcieAspm" Content="PCI Express: максимальная экономия (ASPM)"/>
-                <CheckBox x:Name="PwUsbSuspend" Content="USB: выборочная приостановка"/>
-                <CheckBox x:Name="PwWifiPower" Content="Wi-Fi: максимальная экономия энергии"/>
-                <CheckBox x:Name="PwGraphicsDC" Content="Графика Intel: Maximum Battery Life"/>
-                <CheckBox x:Name="PwWakeTimers" Content="Таймеры пробуждения выключены"/>
-                <CheckBox x:Name="PwMaintenanceWake" Content="Автоматическое обслуживание не будит ПК"/>
+                <CheckBox x:Name="PwPcieAspm" Content="{T:PwPcieAspm}"/>
+                <CheckBox x:Name="PwUsbSuspend" Content="{T:PwUsbSuspend}"/>
+                <CheckBox x:Name="PwWifiPower" Content="{T:PwWifiPower}"/>
+                <CheckBox x:Name="PwGraphicsDC" Content="{T:PwGraphicsDC}"/>
+                <CheckBox x:Name="PwWakeTimers" Content="{T:PwWakeTimers}"/>
+                <CheckBox x:Name="PwMaintenanceWake" Content="{T:PwMaintenanceWake}"/>
                 <StackPanel Orientation="Horizontal">
-                  <CheckBox x:Name="PwHibernateIdle" Content="Гибернация после"/>
+                  <CheckBox x:Name="PwHibernateIdle" Content="{T:PwHibernateIdle}"/>
                   <TextBox x:Name="PwHibernateValue" Width="60" Margin="8,0,4,0"/>
-                  <TextBlock Text="мин сна" VerticalAlignment="Center"/>
+                  <TextBlock Text="{T:MinutesOfSleep}" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock FontWeight="SemiBold" Text="Turbo Boost на батарее" Margin="0,12,0,4"/>
-                <RadioButton x:Name="PwTurboOff" GroupName="Turbo" Content="Выключен: не выше базовой частоты, максимум экономии"/>
+                <TextBlock FontWeight="SemiBold" Text="{T:PowerTurbo}" Margin="0,12,0,4"/>
+                <RadioButton x:Name="PwTurboOff" GroupName="Turbo" Content="{T:PwTurboOff}"/>
                 <StackPanel Orientation="Horizontal">
-                  <RadioButton x:Name="PwTurboKeep" GroupName="Turbo" Content="Оставить Turbo, предпочтение экономии (EPP)"/>
+                  <RadioButton x:Name="PwTurboKeep" GroupName="Turbo" Content="{T:PwTurboKeep}"/>
                   <TextBox x:Name="PwEppValue" Width="60" Margin="8,0,0,0"/>
                 </StackPanel>
-                <TextBlock Style="{StaticResource Hint}" Text="EPP: 0 = максимум скорости, 100 = максимум экономии, 75 — середина."/>
+                <TextBlock Style="{StaticResource Hint}" Text="{T:HintEpp}"/>
               </StackPanel>
               <StackPanel Grid.Column="2">
-                <TextBlock FontWeight="SemiBold" Text="Опции" Margin="0,0,0,4"/>
-                <CheckBox x:Name="PwLidHibernate" Content="Закрытие крышки на батарее: гибернация"/>
-                <TextBlock Style="{StaticResource Hint}" Text="С закрытой крышкой батарея не тратится, выход 10–15 с."/>
-                <CheckBox x:Name="PwNetStandby" Content="Сеть во сне выключена (Disconnected Standby)"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Почта и мессенджеры не синхронизируются во сне, зато Wi-Fi не мешает глубокому сну."/>
-                <TextBlock FontWeight="SemiBold" Text="От сети" Margin="0,12,0,4"/>
-                <CheckBox x:Name="PwMaxPerfAC" Content="Максимальная производительность от сети"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Графика Intel: Maximum Performance и агрессивный Turbo. Режим «Максимальная производительность» от сети выберите также в Параметрах → Питание."/>
+                <TextBlock FontWeight="SemiBold" Text="{T:PowerOptions}" Margin="0,0,0,4"/>
+                <CheckBox x:Name="PwLidHibernate" Content="{T:PwLidHibernate}"/>
+                <TextBlock Style="{StaticResource Hint}" Text="{T:HintLid}"/>
+                <CheckBox x:Name="PwNetStandby" Content="{T:PwNetStandby}"/>
+                <TextBlock Style="{StaticResource Hint}" Text="{T:HintNetStandby}"/>
+                <TextBlock FontWeight="SemiBold" Text="{T:PowerPluggedIn}" Margin="0,12,0,4"/>
+                <CheckBox x:Name="PwMaxPerfAC" Content="{T:PwMaxPerfAC}"/>
+                <TextBlock Style="{StaticResource Hint}" Text="{T:HintMaxPerf}"/>
               </StackPanel>
             </Grid>
-            <TextBlock FontWeight="SemiBold" Text="Текущие значения" Margin="0,14,0,6"/>
+            <TextBlock FontWeight="SemiBold" Text="{T:PowerCurrent}" Margin="0,14,0,6"/>
             <DataGrid x:Name="GridPower" MaxHeight="420">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Настройка" Binding="{Binding Label}" Width="2*" ElementStyle="{StaticResource Cell}"/>
-                <DataGridTextColumn Header="Ключ" Binding="{Binding Key}" Width="130" ElementStyle="{StaticResource Cell}"/>
-                <DataGridTextColumn Header="Сейчас" Binding="{Binding Now}" Width="90" ElementStyle="{StaticResource Cell}"/>
-                <DataGridTextColumn Header="Нужно" Binding="{Binding Target}" Width="90" ElementStyle="{StaticResource Cell}"/>
-                <DataGridTextColumn Header="Действие" Binding="{Binding ActionText}" Width="200" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="{T:ColSetting}" Binding="{Binding Label}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="{T:ColKey}" Binding="{Binding Key}" Width="130" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="{T:ColNow}" Binding="{Binding Now}" Width="90" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="{T:ColTarget}" Binding="{Binding Target}" Width="90" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="{T:ColAction}" Binding="{Binding ActionText}" Width="200" ElementStyle="{StaticResource Cell}"/>
               </DataGrid.Columns>
             </DataGrid>
           </StackPanel>
@@ -302,44 +303,44 @@
       </TabItem>
 
       <!-- Snapshots -->
-      <TabItem Header="Снимки">
+      <TabItem Header="{T:TabSnapshots}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-              <TextBlock Text="Метка:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Text="{T:SnapLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
               <TextBox x:Name="SnapLabel" Width="160" Margin="0,0,8,0"/>
-              <Button x:Name="BtnSnapSave" Content="Сделать снимок" Margin="0"/>
+              <Button x:Name="BtnSnapSave" Content="{T:BtnSnapSave}" Margin="0"/>
             </StackPanel>
-            <Button x:Name="BtnSnapRemove" DockPanel.Dock="Right" Content="Удалить выбранные" Margin="0"/>
+            <Button x:Name="BtnSnapRemove" DockPanel.Dock="Right" Content="{T:BtnSnapRemove}" Margin="0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-              <Button x:Name="BtnSnapCompare" Content="Сравнить"/>
-              <Button x:Name="BtnSnapRestore" Content="Восстановить"/>
-              <CheckBox x:Name="SnapDryRun" Content="только показать (DryRun)" IsChecked="True" Margin="0"/>
+              <Button x:Name="BtnSnapCompare" Content="{T:BtnSnapCompare}"/>
+              <Button x:Name="BtnSnapRestore" Content="{T:BtnSnapRestore}"/>
+              <CheckBox x:Name="SnapDryRun" Content="{T:SnapDryRun}" IsChecked="True" Margin="0"/>
             </StackPanel>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Снимок: схема питания, службы, задачи, приложения, автозагрузка, ключи реестра и точка восстановления. Для сравнения выберите два снимка или один (сравнение с текущим состоянием); несколько — с Ctrl или Shift."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{T:HintSnapshots}"/>
           <DataGrid x:Name="GridSnapshots" SelectionMode="Extended">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Снимок" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Дата" Binding="{Binding Date}" Width="170" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Метка" Binding="{Binding Label}" Width="*" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Сборка" Binding="{Binding Build}" Width="110" ElementStyle="{StaticResource Cell}"/>
-              <DataGridTextColumn Header="Точка восстановления" Binding="{Binding RestorePoint}" Width="190" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColSnapshot}" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColDate}" Binding="{Binding Date}" Width="170" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColLabel}" Binding="{Binding Label}" Width="*" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColBuild}" Binding="{Binding Build}" Width="110" ElementStyle="{StaticResource Cell}"/>
+              <DataGridTextColumn Header="{T:ColRestorePoint}" Binding="{Binding RestorePoint}" Width="190" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
       </TabItem>
 
       <!-- Check -->
-      <TabItem Header="Проверка">
+      <TabItem Header="{T:TabCheck}">
         <StackPanel>
-          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт LeanWinCheck в консоли: питание, что мешает сну, гипервизор, автозагрузка, драйверы, твики, топ процессов по CPU. Сохраняется в C:\ProgramData\LeanWin\check-*.txt."/>
+          <TextBlock Style="{StaticResource Hint}" Text="{T:HintCheck}"/>
           <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
-            <TextBlock Text="Замер CPU, секунд:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="{T:CheckCpuLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBox x:Name="CheckCpu" Width="60" Text="30" Margin="0,0,16,0"/>
-            <CheckBox x:Name="CheckReports" Content="HTML-отчёты на рабочий стол (battery, sleep study, energy 60 с)"/>
+            <CheckBox x:Name="CheckReports" Content="{T:CheckReports}"/>
           </StackPanel>
-          <Button x:Name="BtnCheckRun" Content="Запустить проверку" HorizontalAlignment="Left"/>
+          <Button x:Name="BtnCheckRun" Content="{T:BtnCheckRun}" HorizontalAlignment="Left"/>
         </StackPanel>
       </TabItem>
     </TabControl>
@@ -349,9 +350,9 @@
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <CheckBox x:Name="ChkSnapshot" Content="Снимок перед применением" IsChecked="True" Margin="0,0,16,0"/>
-            <Button x:Name="BtnPreview" Content="Предпросмотр (DryRun)"/>
-            <Button x:Name="BtnApply" Content="Применить" FontWeight="SemiBold" Margin="0"/>
+            <CheckBox x:Name="ChkSnapshot" Content="{T:ChkSnapshot}" IsChecked="True" Margin="0,0,16,0"/>
+            <Button x:Name="BtnPreview" Content="{T:BtnPreview}"/>
+            <Button x:Name="BtnApply" Content="{T:BtnApply}" FontWeight="SemiBold" Margin="0"/>
           </StackPanel>
           <TextBlock x:Name="TxtPlanSummary" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
         </DockPanel>
