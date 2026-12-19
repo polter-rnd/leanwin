@@ -11,8 +11,8 @@
                debloat tools usually touch (.reg exports). Also creates a restore point.
     Compare  - shows what changed between two snapshots (default: oldest snapshot vs now).
     Restore  - rolls back power scheme, service startup types, scheduled task states and
-               registry keys to a snapshot. Removed apps and optional features are listed,
-               not reinstalled. The current state is saved first, so a restore can be undone.
+               registry keys to a snapshot. Removed apps and optional features are not
+               reinstalled (see -Mode Compare). The current state is saved first, so a restore can be undone.
     List     - lists snapshots: date, label, Windows build, size, whether the restore point
                still exists, plus compare reports.
     Remove   - deletes a snapshot (or all with -All): its folder, its system restore point,
@@ -450,31 +450,8 @@ function Restore-Snapshot([string]$Dir) {
         }
     }
 
-    # Apps and features: report only
-    $wasApps = @(Import-Csv "$Dir\appx-installed.csv" | ForEach-Object Name)
-    $nowApps = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | ForEach-Object Name)
-    $missing = @($wasApps | Where-Object { $nowApps -notcontains $_ } | Sort-Object -Unique)
-    if ($missing.Count) {
-        Write-Host "`nApps removed since the snapshot (reinstall from Microsoft Store / winget if needed):" -ForegroundColor Yellow
-        $missing | ForEach-Object { "  $_" }
-    }
-
-    $featDiff = @(Compare-Keyed $Dir (Save-FeatureTemp) 'features.csv' { param($r) $r.FeatureName } { param($r) $r.State })
-    if ($featDiff.Count) {
-        Write-Host "`nOptional features changed since the snapshot (snapshot -> now), fix with Enable/Disable-WindowsOptionalFeature:" -ForegroundColor Yellow
-        $featDiff
-    }
-
+    Write-Host "`nRemoved apps and optional features are not restored. See what changed with: .\LeanWinSnapshot.ps1 -Mode Compare -Before $(Split-Path $Dir -Leaf)" -ForegroundColor Yellow
     Write-Host "`nDone. Reboot to apply everything." -ForegroundColor Cyan
-}
-
-function Save-FeatureTemp {
-    $tmp = Join-Path $env:TEMP ('leanwin-feat-' + [guid]::NewGuid().Guid)
-    New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-    Get-WindowsOptionalFeature -Online -ErrorAction SilentlyContinue |
-        Select-Object FeatureName, @{ n = 'State'; e = { "$($_.State)" } } |
-        Export-Csv -Path "$tmp\features.csv" -NoTypeInformation -Encoding UTF8
-    return $tmp
 }
 
 # ---------------------------------------------------------------------------

@@ -544,7 +544,7 @@ function Get-TweakState {
         foreach ($set in @(@{ Var = 'Core'; Group = 'core' }, @{ Var = 'Optional'; Group = 'optional' })) {
             foreach ($e in (Get-ScriptHashtable $app $set.Var)) { & $addApp $e.Key ([string]$e.Value) $set.Group }
         }
-        $protect = @(Get-ScriptHashtable $app 'Protected')
+        $protect = Get-ScriptHashtable $app 'Protected'
         $labels = @{}; foreach ($e in (Get-ScriptHashtable $app 'Labels')) { $labels[$e.Key] = [string]$e.Value }
         $others = @(@($pkgByName.Keys) + @($removed.Keys) | Where-Object { -not $listed.ContainsKey($_) } | Sort-Object -Unique)
         foreach ($n in $others) {

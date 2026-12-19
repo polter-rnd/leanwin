@@ -15,7 +15,7 @@
 
     There is no automatic undo: removed apps can be reinstalled from Microsoft Store.
     The list of removed packages is written to %ProgramData%\LeanWin\apps-removed.json,
-    and LeanWinSnapshot.ps1 -Mode Restore also lists them.
+    and LeanWinSnapshot.ps1 -Mode Compare shows them.
 
 .PARAMETER IncludeOptional
     Also remove the optional list (read the notes in $Optional first).

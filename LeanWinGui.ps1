@@ -797,10 +797,16 @@ $ui.BtnLastLog.Add_Click({
     if ($last) { Start-Process notepad.exe "`"$last`"" } else { Set-Status 'Логов пока нет.' }
 })
 
+# One preview update for the whole list instead of one per row.
+function Set-ListSelection([string]$Name, [bool]$Core) {
+    $script:Loading = $true
+    try { foreach ($it in $Collections[$Name]) { $it.Selected = $Core -and -not $it.Optional -and $it.Status -ne 'skipped' } }
+    finally { $script:Loading = $false }
+    Update-Preview
+}
 foreach ($s in $ListScripts) {
-    $name = $s
-    $ui["BtnAll$s"].Add_Click({ foreach ($it in $Collections[$name]) { $it.Selected = -not $it.Optional -and $it.Status -ne 'skipped' } }.GetNewClosure())
-    $ui["BtnNone$s"].Add_Click({ foreach ($it in $Collections[$name]) { $it.Selected = $false } }.GetNewClosure())
+    $ui["BtnAll$s"].Add_Click({ Set-ListSelection ($this.Name -replace '^BtnAll') $true })
+    $ui["BtnNone$s"].Add_Click({ Set-ListSelection ($this.Name -replace '^BtnNone') $false })
 }
 
 foreach ($n in @($PowerBoxes.Values) + @('PwTurboOff', 'PwTurboKeep', 'PwLidHibernate', 'PwNetStandby', 'PwMaxPerfAC')) {

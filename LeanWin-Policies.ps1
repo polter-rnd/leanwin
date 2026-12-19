@@ -451,8 +451,7 @@ foreach ($p in $plan) {
     }
 }
 
-if (-not $DryRun) {
-    Save-Backup $backup
+if (-not $DryRun -and $backup.Entries.Count) {
     Write-Host "`nBackup: $BackupFile" -ForegroundColor Cyan
     Write-Host 'Done. Reboot to apply (restart Edge for Edge policies; check edge://policy).' -ForegroundColor Cyan
     Write-Host 'Roll back with: .\LeanWin-Policies.ps1 -Undo' -ForegroundColor Cyan
