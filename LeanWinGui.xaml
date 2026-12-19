@@ -55,6 +55,7 @@
     <Style TargetType="DataGrid">
       <Setter Property="AutoGenerateColumns" Value="False"/>
       <Setter Property="CanUserAddRows" Value="False"/>
+      <Setter Property="IsReadOnly" Value="True"/>   <!-- checkboxes still work; no edit mode, so filtering is safe -->
       <Setter Property="CanUserDeleteRows" Value="False"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="SelectionMode" Value="Single"/>
@@ -95,6 +96,9 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ComboBox x:Name="FilterServices" SelectedIndex="0" Width="150" Margin="0,0,8,0">
+                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+              </ComboBox>
               <Button x:Name="BtnAllServices" Content="Отметить основные"/>
               <Button x:Name="BtnNoneServices" Content="Снять все" Margin="0"/>
             </StackPanel>
@@ -123,6 +127,9 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ComboBox x:Name="FilterTasks" SelectedIndex="0" Width="150" Margin="0,0,8,0">
+                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+              </ComboBox>
               <Button x:Name="BtnAllTasks" Content="Отметить основные"/>
               <Button x:Name="BtnNoneTasks" Content="Снять все" Margin="0"/>
             </StackPanel>
@@ -149,18 +156,21 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ComboBox x:Name="FilterPolicies" SelectedIndex="0" Width="150" Margin="0,0,8,0">
+                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+              </ComboBox>
               <Button x:Name="BtnAllPolicies" Content="Отметить основные"/>
               <Button x:Name="BtnNonePolicies" Content="Снять все" Margin="0"/>
             </StackPanel>
             <TextBlock x:Name="SumPolicies" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10" Margin="0,10,0,0">
+          <Border x:Name="BgPanel" Visibility="Collapsed" DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10" Margin="0,10,0,0">
             <DockPanel>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="Фоновые приложения: исключения из запрета фона" Margin="0,0,12,0"/>
                 <Button x:Name="BtnLoadBgApps" Content="Показать Store-приложения"/>
               </StackPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Работает, только если выше отмечен LetAppsRunInBackground. Отмеченным приложениям фон разрешён (уведомления, синхронизация)."/>
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Отмеченным приложениям фон разрешён (уведомления, синхронизация)."/>
               <ListBox x:Name="ListBgApps" Height="130">
                 <ListBox.ItemTemplate>
                   <DataTemplate><CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Content="{Binding Item}" Margin="0,2"/></DataTemplate>
@@ -253,6 +263,9 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ComboBox x:Name="FilterApps" SelectedIndex="0" Width="150" Margin="0,0,8,0">
+                <ComboBoxItem Content="Все"/><ComboBoxItem Content="Отмеченные"/><ComboBoxItem Content="Неотмеченные"/>
+              </ComboBox>
               <Button x:Name="BtnStoreApp" Content="Открыть выбранное в Store"/>
               <Button x:Name="BtnAllApps" Content="Отметить основные"/>
               <Button x:Name="BtnNoneApps" Content="Снять все" Margin="0"/>

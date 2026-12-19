@@ -615,6 +615,7 @@ function Update-Summaries {
 function Update-Preview {
     if ($script:Loading -or -not $script:State) { return }
     Update-Summaries
+    $ui.BgPanel.Visibility = if (@($Collections.Policies | Where-Object { $_.Key -eq $BgPolicyKey -and $_.Selected }).Count) { 'Visible' } else { 'Collapsed' }
     $ctx = Get-PowerContext
     $pd = Get-PowerDiff $ctx.Opt $ctx.Now $ctx.AppliedKeys $ctx.HibernateFull
     $ui.GridPower.ItemsSource = $pd.Rows
@@ -763,16 +764,28 @@ $ui.BtnLastLog.Add_Click({
     if ($last) { Start-Process notepad.exe "`"$last`"" } else { Set-Status 'Логов пока нет.' }
 })
 
+# Rows ticked or unticked after choosing a filter stay until the filter is chosen again.
+function Set-GridFilter([string]$Name) {
+    $view = [System.Windows.Data.CollectionViewSource]::GetDefaultView($Collections[$Name])
+    $view.Filter = switch ($ui["Filter$Name"].SelectedIndex) {
+        1       { [Predicate[object]]{ param($i) $i.Selected } }
+        2       { [Predicate[object]]{ param($i) -not $i.Selected } }
+        default { $null }
+    }
+}
+
 # One preview update for the whole list instead of one per row.
 function Set-ListSelection([string]$Name, [bool]$Core) {
     $script:Loading = $true
     try { foreach ($it in $Collections[$Name]) { $it.Selected = $Core -and -not $it.Optional -and $it.Status -ne 'skipped' } }
     finally { $script:Loading = $false }
     Update-Preview
+    Set-GridFilter $Name
 }
 foreach ($s in $ListScripts) {
     $ui["BtnAll$s"].Add_Click({ Set-ListSelection ($this.Name -replace '^BtnAll') $true })
     $ui["BtnNone$s"].Add_Click({ Set-ListSelection ($this.Name -replace '^BtnNone') $false })
+    $ui["Filter$s"].Add_SelectionChanged({ Set-GridFilter ($this.Name -replace '^Filter') })
 }
 
 foreach ($n in @($PowerBoxes.Values) + @('PwTurboOff', 'PwTurboKeep', 'PwLidHibernate', 'PwNetStandby', 'PwMaxPerfAC')) {
