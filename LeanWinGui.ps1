@@ -768,14 +768,17 @@ $ui.BtnLastLog.Add_Click({
     if ($last) { Start-Process notepad.exe "`"$last`"" } else { Set-Status 'Логов пока нет.' }
 })
 
-# Rows ticked or unticked after choosing a filter stay until the filter is chosen again.
+# Rows ticked or unticked after choosing a filter stay until the filter changes again.
 function Set-GridFilter([string]$Name) {
+    $mode = $ui["Filter$Name"].SelectedIndex
+    $text = $ui["Find$Name"].Text.Trim()
     $view = [System.Windows.Data.CollectionViewSource]::GetDefaultView($Collections[$Name])
-    $view.Filter = switch ($ui["Filter$Name"].SelectedIndex) {
-        1       { [Predicate[object]]{ param($i) $i.Selected } }
-        2       { [Predicate[object]]{ param($i) -not $i.Selected } }
-        default { $null }
-    }
+    $view.Filter = if ($mode -or $text) {
+        [Predicate[object]]{ param($i)
+            ($mode -ne 1 -or $i.Selected) -and ($mode -ne 2 -or -not $i.Selected) -and
+            (-not $text -or "$($i.Item) $($i.Note)".IndexOf($text, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+        }.GetNewClosure()
+    } else { $null }
 }
 
 # One preview update for the whole list instead of one per row.
@@ -790,6 +793,7 @@ foreach ($s in $ListScripts) {
     $ui["BtnAll$s"].Add_Click({ Set-ListSelection ($this.Name -replace '^BtnAll') $true })
     $ui["BtnNone$s"].Add_Click({ Set-ListSelection ($this.Name -replace '^BtnNone') $false })
     $ui["Filter$s"].Add_SelectionChanged({ Set-GridFilter ($this.Name -replace '^Filter') })
+    $ui["Find$s"].Add_TextChanged({ Set-GridFilter ($this.Name -replace '^Find') })
 }
 
 foreach ($n in @($PowerBoxes.Values) + @('PwTurboOff', 'PwTurboKeep', 'PwLidHibernate', 'PwNetStandby', 'PwMaxPerfAC')) {
