@@ -25,7 +25,8 @@
 .PARAMETER OptionalItem
     Apply only the named optional items: LetAppsRunInBackground, AUOptions, DisableFileSyncNGSC,
     DisableLocation, HideRecommendedSection, HasAccepted (online speech recognition),
-    KFMBlockOptIn, BrowserSignin.
+    KFMBlockOptIn, BrowserSignin, Enabled (memory integrity), LowCpuPriority (Defender scans),
+    EnableTransparency, TaskbarAnimations, MinAnimate (visual effects).
 
 .PARAMETER AllowBackgroundApps
     Package family names of Store apps still allowed in the background under
@@ -57,7 +58,8 @@
 param(
     [switch]$Undo,
     [switch]$IncludeOptional,
-    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC', 'DisableLocation', 'HideRecommendedSection', 'HasAccepted', 'KFMBlockOptIn', 'BrowserSignin')]
+    [ValidateSet('LetAppsRunInBackground', 'AUOptions', 'DisableFileSyncNGSC', 'DisableLocation', 'HideRecommendedSection', 'HasAccepted', 'KFMBlockOptIn', 'BrowserSignin',
+                 'Enabled', 'LowCpuPriority', 'EnableTransparency', 'TaskbarAnimations', 'MinAnimate')]
     [string[]]$OptionalItem,
     [string[]]$AllowBackgroundApps,
     [string[]]$Exclude,
@@ -250,6 +252,14 @@ $Optional = @(
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\OneDrive' 'KFMBlockOptIn' 1 'OneDrive: no folder backup prompts (existing folder backup keeps working)'
     # No sync of passwords, favorites and history.
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BrowserSignin' 0 'Edge: browser sign-in off (no sign-in prompts, no sync)'
+    # Same as Windows Security > Core isolation > Memory integrity: Off. Weaker kernel protection;
+    # Windows Security shows a warning. No effect if it was turned on with UEFI lock. Reboot needed.
+    New-Policy 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' 'Enabled' 0 'Memory integrity off (faster, mostly on older CPUs; less protection; reboot)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Scan' 'LowCpuPriority' 1 'Defender: scheduled scans at low CPU priority'
+    # Visual effects; the two animation values apply after sign-out.
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0 'Transparency effects off'
+    New-Policy 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 0 'Taskbar animations off'
+    New-Policy 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '0' 'Window minimize/maximize animation off' 'String'
 )
 
 # ---------------------------------------------------------------------------
