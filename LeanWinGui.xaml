@@ -174,12 +174,9 @@
             </StackPanel>
             <TextBlock x:Name="SumPolicies" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
-          <Border x:Name="BgPanel" Visibility="Collapsed" DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10" Margin="0,10,0,0">
+          <Expander x:Name="BgPanel" IsEnabled="False" DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDD" BorderThickness="1" Padding="10,6" Margin="0,10,0,0">
+            <Expander.Header><TextBlock FontWeight="SemiBold" Text="Фоновые приложения: исключения (нужна политика LetAppsRunInBackground)"/></Expander.Header>
             <DockPanel>
-              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="Фоновые приложения: исключения из запрета фона" Margin="0,0,12,0"/>
-                <Button x:Name="BtnLoadBgApps" Content="Показать Store-приложения"/>
-              </StackPanel>
               <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Политика LetAppsRunInBackground запрещает фон Store-приложениям. Отмеченным здесь он разрешён (уведомления, синхронизация)."/>
               <ListBox x:Name="ListBgApps" Height="130">
                 <ListBox.ItemTemplate>
@@ -187,8 +184,7 @@
                 </ListBox.ItemTemplate>
               </ListBox>
             </DockPanel>
-          </Border>
-          <TextBlock x:Name="BgHint" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Отметьте LetAppsRunInBackground, и здесь появится список Store-приложений, которым можно оставить фон."/>
+          </Expander>
           <DataGrid x:Name="GridPolicies">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="46">

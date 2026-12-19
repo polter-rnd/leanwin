@@ -615,9 +615,8 @@ function Update-Summaries {
 function Update-Preview {
     if ($script:Loading -or -not $script:State) { return }
     Update-Summaries
-    $bg = @($Collections.Policies | Where-Object { $_.Key -eq $BgPolicyKey -and $_.Selected }).Count -gt 0
-    $ui.BgPanel.Visibility = if ($bg) { 'Visible' } else { 'Collapsed' }
-    $ui.BgHint.Visibility  = if ($bg) { 'Collapsed' } else { 'Visible' }
+    $ui.BgPanel.IsEnabled = @($Collections.Policies | Where-Object { $_.Key -eq $BgPolicyKey -and $_.Selected }).Count -gt 0
+    if (-not $ui.BgPanel.IsEnabled) { $ui.BgPanel.IsExpanded = $false }
     $ctx = Get-PowerContext
     $pd = Get-PowerDiff $ctx.Opt $ctx.Now $ctx.AppliedKeys $ctx.HibernateFull
     $ui.GridPower.ItemsSource = $pd.Rows
@@ -816,7 +815,7 @@ function Add-BgApp([string]$Label, [string]$Pfn, [bool]$Selected) {
     $BgApps.Add($a)
 }
 
-$ui.BtnLoadBgApps.Add_Click({
+$ui.BgPanel.Add_Expanded({
     $BgApps.Clear()
     $pkgs = @(Get-AppxPackage -ErrorAction SilentlyContinue |
         Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage -and "$($_.SignatureKind)" -eq 'Store' } |
