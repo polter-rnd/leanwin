@@ -448,7 +448,7 @@ foreach ($p in $plan) {
         Write-Warning "$($p.Path)\$($p.Name): $($_.Exception.Message)"
         if ($_.Exception.GetBaseException() -is [System.UnauthorizedAccessException]) {
             # UCPD blocks some values (e.g. Dsh\AllowNewsAndInterests) for PowerShell, even as admin.
-            Write-Warning '  Windows blocks scripted writes to this value. Set the same policy in gpedit.msc (see README).'
+            Write-Warning '  Windows blocks scripted writes to this value. Set the same policy in gpedit.msc (see docs/GUIDE.md).'
         }
     }
 }
