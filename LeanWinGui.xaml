@@ -6,9 +6,13 @@
         WindowStartupLocation="CenterScreen" FontSize="15" Background="#F6F6F6">
   <Window.Resources>
     <Style TargetType="Button">
-      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="MinHeight" Value="28"/>
       <Setter Property="Padding" Value="14,4"/>
       <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="MinHeight" Value="28"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style TargetType="CheckBox">
       <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -19,7 +23,7 @@
       <Setter Property="Margin" Value="0,5"/>
     </Style>
     <Style TargetType="TextBox">
-      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="MinHeight" Value="28"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Padding" Value="4,0"/>
     </Style>
