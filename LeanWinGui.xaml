@@ -82,7 +82,7 @@
         </StackPanel>
         <StackPanel VerticalAlignment="Center">
           <TextBlock x:Name="TxtSystem" FontWeight="SemiBold" Text="Загрузка состояния..."/>
-          <TextBlock x:Name="TxtBattery" Foreground="#444"/>
+          <TextBlock x:Name="TxtPowerMode" Foreground="#444"/>
           <TextBlock x:Name="TxtUpdated" Foreground="#777" FontSize="13"/>
         </StackPanel>
       </DockPanel>
@@ -216,7 +216,7 @@
                   <TextBlock Text="мин сна" VerticalAlignment="Center"/>
                 </StackPanel>
                 <TextBlock FontWeight="SemiBold" Text="Turbo Boost на батарее" Margin="0,12,0,4"/>
-                <RadioButton x:Name="PwTurboOff" GroupName="Turbo" Content="Выключен: не выше 2,5 ГГц, максимум экономии"/>
+                <RadioButton x:Name="PwTurboOff" GroupName="Turbo" Content="Выключен: не выше базовой частоты, максимум экономии"/>
                 <StackPanel Orientation="Horizontal">
                   <RadioButton x:Name="PwTurboKeep" GroupName="Turbo" Content="Оставить Turbo, предпочтение экономии (EPP)"/>
                   <TextBox x:Name="PwEppValue" Width="60" Margin="8,0,0,0"/>
@@ -311,7 +311,7 @@
       <!-- Check -->
       <TabItem Header="Проверка">
         <StackPanel>
-          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт LeanWinCheck в консоли: батарея, питание, что мешает сну, гипервизор, автозагрузка, драйверы, состояние твиков и топ процессов по CPU. Отчёт сохраняется в C:\ProgramData\LeanWin\check-*.txt."/>
+          <TextBlock Style="{StaticResource Hint}" Text="Полный отчёт LeanWinCheck в консоли: питание, что мешает сну, гипервизор, автозагрузка, драйверы, состояние твиков и топ процессов по CPU. Отчёт сохраняется в C:\ProgramData\LeanWin\check-*.txt."/>
           <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
             <TextBlock Text="Замер CPU, секунд:" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBox x:Name="CheckCpu" Width="60" Text="30" Margin="0,0,16,0"/>

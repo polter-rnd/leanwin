@@ -7,7 +7,7 @@
 .DESCRIPTION
     By default changes only the ON-BATTERY (DC) values of the active power scheme:
       - Processor performance boost mode = Disabled  (no Turbo Boost on battery;
-        the CPU stays at or below its 2.5 GHz base clock, plugged-in behaviour is unchanged)
+        the CPU stays at or below its base clock, plugged-in behaviour is unchanged)
         or, with -KeepTurbo: Turbo stays on and the energy/performance preference (EPP)
         is set to -Epp instead (softer: short bursts still boost, sustained clocks drop sooner)
       - Energy saver turns on automatically at -EnergySaverPercent (default 40 %)
@@ -55,7 +55,7 @@
 
 .PARAMETER HibernateOnLid
     On battery, closing the lid hibernates the device (no drain while closed,
-    resume takes about 10-15 s instead of instant).
+    resume takes several seconds instead of being instant).
 
 .PARAMETER DisconnectedStandby
     Also turn networking off during sleep on battery.

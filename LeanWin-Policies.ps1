@@ -10,7 +10,8 @@
     Delivery Optimization peering,
     Start menu web suggestions, indexing on battery, Store auto-updates,
     and the per-user tips/suggestions/promoted-app settings.
-    Pen, touch, Windows Update, Defender and Windows Hello are not touched.
+    Pen, touch and Windows Hello are not touched. Windows Update and Defender keep working:
+    Defender only stops uploading sample files, and only the optional AUOptions changes updates.
 
     The previous state of every value is saved on the first run to
     %ProgramData%\LeanWin\policies-backup.json and restored with -Undo.
@@ -176,7 +177,7 @@ $Core = @(
 
     # Windows: Copilot, Recall, search cloud content
     New-Policy 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 'Windows Copilot off (legacy policy; remove the Copilot app with LeanWin-Apps.ps1)'
-    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 'Recall snapshots off (not supported on this hardware anyway)'
+    New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 'Recall snapshots off'
     New-Policy 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'AllowRecallEnablement' 0 'Recall cannot be enabled'
     New-Policy 'HKLM:\SOFTWARE\Policies\WindowsNotepad' 'DisableAIFeatures' 1 'Notepad: no Copilot/AI rewrite and summarize'
     New-Policy 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint' 'DisableImageCreator' 1 'Paint: no Image Creator'
