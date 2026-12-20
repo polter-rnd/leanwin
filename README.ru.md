@@ -6,6 +6,13 @@ LeanWin облегчает и настраивает Windows 11 только в�
 
 Пользоваться можно через GUI или запускать те же PowerShell-скрипты из консоли.
 
+## Скриншоты
+
+| | | |
+| :---: | :---: | :---: |
+| <a href="screenshots/services.ru.png"><img src="screenshots/services.ru.png" alt="Службы"></a><br><b>Службы</b> | <a href="screenshots/tasks.ru.png"><img src="screenshots/tasks.ru.png" alt="Плановые задачи"></a><br><b>Плановые задачи</b> | <a href="screenshots/policies.ru.png"><img src="screenshots/policies.ru.png" alt="Политики"></a><br><b>Политики</b> |
+| <a href="screenshots/power.ru.png"><img src="screenshots/power.ru.png" alt="Питание (батарея)"></a><br><b>Питание (батарея)</b> | <a href="screenshots/apps.ru.png"><img src="screenshots/apps.ru.png" alt="Приложения"></a><br><b>Приложения</b> | <a href="screenshots/snapshots.ru.png"><img src="screenshots/snapshots.ru.png" alt="Снимки"></a><br><b>Снимки</b> |
+
 ## Что делает
 
 - **Убирает лишнее.** Удаляет предустановленные приложения, которые редко нужны (Xbox, Copilot, News, Weather, Clipchamp, Solitaire и другие). Отключает службы и плановые задачи телеметрии, Xbox, карт, отчётов об ошибках и подобного.

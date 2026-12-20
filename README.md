@@ -6,6 +6,13 @@ LeanWin debloats and tunes Windows 11 using only built-in Windows settings. You 
 
 Use the GUI, or run the same PowerShell scripts from a console.
 
+## Screenshots
+
+| | | |
+| :---: | :---: | :---: |
+| <a href="screenshots/services.png"><img src="screenshots/services.png" alt="Services"></a><br><b>Services</b> | <a href="screenshots/tasks.png"><img src="screenshots/tasks.png" alt="Scheduled tasks"></a><br><b>Scheduled tasks</b> | <a href="screenshots/policies.png"><img src="screenshots/policies.png" alt="Policies"></a><br><b>Policies</b> |
+| <a href="screenshots/power.png"><img src="screenshots/power.png" alt="Power (battery)"></a><br><b>Power (battery)</b> | <a href="screenshots/apps.png"><img src="screenshots/apps.png" alt="Apps"></a><br><b>Apps</b> | <a href="screenshots/snapshots.png"><img src="screenshots/snapshots.png" alt="Snapshots"></a><br><b>Snapshots</b> |
+
 ## What it does
 
 - **Debloat.** Removes preinstalled apps you rarely need (Xbox, Copilot, News, Weather, Clipchamp, Solitaire and others). Turns off services and scheduled tasks for telemetry, Xbox, maps, error reports and the like.
